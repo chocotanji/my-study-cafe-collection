@@ -12,6 +12,13 @@ const avatarDrop = document.querySelector('#avatar-drop')
 const avatarPreview = document.querySelector('#avatar-preview')
 const avatarPlaceholder = document.querySelector('#avatar-placeholder')
 const removeAvatar = document.querySelector('#remove-avatar')
+const deleteAccountButton = document.querySelector('#delete-account-button')
+const deleteAccountDialog = document.querySelector('#delete-account-dialog')
+const deleteAccountForm = document.querySelector('#delete-account-form')
+const deleteAccountPassword = document.querySelector('#delete-account-password')
+const deleteAccountError = document.querySelector('#delete-account-error')
+const cancelDeleteAccount = document.querySelector('#cancel-delete-account')
+const confirmDeleteAccount = document.querySelector('#confirm-delete-account')
 let pendingAvatar = null
 let avatarRemoved = false
 let currentUser = null
@@ -124,6 +131,41 @@ removeAvatar.addEventListener('click', () => {
     avatarPreview.hidden = true
     avatarPlaceholder.hidden = false
     removeAvatar.hidden = true
+})
+
+deleteAccountButton.addEventListener('click', () => {
+    deleteAccountError.textContent = ''
+    deleteAccountForm.reset()
+    deleteAccountDialog.showModal()
+    deleteAccountPassword.focus()
+})
+
+cancelDeleteAccount.addEventListener('click', () => deleteAccountDialog.close())
+
+deleteAccountForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    deleteAccountError.textContent = ''
+    confirmDeleteAccount.disabled = true
+    confirmDeleteAccount.textContent = 'Deleting…'
+
+    try {
+        const response = await fetch('/api/profile/account', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: deleteAccountPassword.value })
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || 'Your account could not be deleted.')
+
+        deleteAccountDialog.close()
+        window.location.assign('/')
+    } catch (caught) {
+        deleteAccountError.textContent = caught.message || 'Your account could not be deleted.'
+    } finally {
+        confirmDeleteAccount.disabled = false
+        confirmDeleteAccount.textContent = 'Delete account'
+    }
 })
 
 form.addEventListener('submit', async event => {

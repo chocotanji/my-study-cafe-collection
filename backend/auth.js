@@ -66,6 +66,9 @@ export const auth = betterAuth({
         disableCSRFCheck: true
     },
     user: {
+        deleteUser: {
+            enabled: true
+        },
         additionalFields: {
             bio: {
                 type: 'string',

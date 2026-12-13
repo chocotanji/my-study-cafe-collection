@@ -2714,6 +2714,78 @@ button,
   gap: 16px;
 }
 
+.profile-form-actions,
+.delete-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-form-actions .primary-button,
+.profile-form-actions .secondary-button {
+  min-height: 46px;
+}
+
+.delete-account-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.delete-account-dialog::backdrop {
+  background: rgb(37 52 46 / 55%);
+}
+
+.delete-account-form {
+  display: grid;
+  gap: 14px;
+}
+
+.delete-account-form h2 {
+  margin: 0;
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 400;
+}
+
+.delete-account-form p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.delete-account-form label {
+  display: grid;
+  gap: 8px;
+  font-family: 'Inria Sans', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.delete-account-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+  font: 400 0.9rem 'Averia Sans Libre', sans-serif;
+}
+
+.delete-account-form input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.delete-account-actions {
+  justify-content: flex-end;
+}
+
 .auth-form label,
 .profile-form label,
 .profile-photo-column > label {

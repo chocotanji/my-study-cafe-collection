@@ -42,11 +42,28 @@
               <textarea id="profile-bio" name="bio" maxlength="160" rows="5"></textarea>
               <span id="bio-count" class="bio-count">0 / 160</span>
             </label>
-            <button class="primary-button" type="submit">Save</button>
+            <div class="profile-form-actions">
+              <button class="primary-button" type="submit">Save</button>
+              <button id="delete-account-button" class="secondary-button" type="button">Delete account</button>
+            </div>
           </div>
         </form>
       </section>
     </main>
+    <dialog id="delete-account-dialog" class="delete-account-dialog" aria-labelledby="delete-account-title">
+      <form id="delete-account-form" class="delete-account-form" method="dialog">
+        <h2 id="delete-account-title">Delete your account?</h2>
+        <p>This permanently deletes your account, profile, saved cafés, and uploaded photos.</p>
+        <label for="delete-account-password">Enter your password to confirm
+          <input id="delete-account-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="delete-account-error" class="auth-error" role="alert" aria-live="polite"></p>
+        <div class="delete-account-actions">
+          <button id="cancel-delete-account" class="secondary-button" type="button">Cancel</button>
+          <button id="confirm-delete-account" class="secondary-button" type="submit">Delete account</button>
+        </div>
+      </form>
+    </dialog>
     <footer class="site-footer"></footer>
   </body>
 </html>
