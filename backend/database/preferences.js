@@ -14,7 +14,10 @@ export async function getPreferenceCollection(config) {
             ),
             collection.createIndex(
                 { userId: 1, cafeId: 1 },
-                { unique: true }
+                {
+                    unique: true,
+                    partialFilterExpression: { userId: { $type: 'string' } }
+                }
             )
         ]).catch(error => {
             indexPromise = undefined

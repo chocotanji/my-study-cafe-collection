@@ -1,4 +1,6 @@
 const cafeList = document.querySelector('#cafe-list')
+const pageTitle = document.querySelector('#page-title')
+const defaultPageTitle = pageTitle?.textContent ?? ''
 const listStatus = document.querySelector('#list-status')
 const mapStatus = document.querySelector('#map-status')
 const searchForm = document.querySelector('#search-form')
@@ -92,8 +94,26 @@ let authStateReady = false
 let authStateUser = null
 let authStateRequest
 
+function updateHeroGreeting(user) {
+    if (!pageTitle) return
+    if (!user?.name) {
+        pageTitle.textContent = defaultPageTitle
+        return
+    }
+
+    const greeting = document.createElement('span')
+    greeting.textContent = 'Welcome back,'
+    const name = document.createElement('span')
+    name.className = 'hero-user-name'
+    name.textContent = `${user.name}!`
+    pageTitle.replaceChildren(greeting, document.createElement('br'), name)
+}
+
 async function getAuthState() {
-    if (authStateReady) return authStateUser
+    if (authStateReady) {
+        updateHeroGreeting(authStateUser)
+        return authStateUser
+    }
     if (authStateRequest) return authStateRequest
 
     authStateRequest = fetch('/api/auth/get-session', { credentials: 'same-origin' })
@@ -109,12 +129,14 @@ async function getAuthState() {
         })
 
     authStateUser = await authStateRequest
+    updateHeroGreeting(authStateUser)
     return authStateUser
 }
 
 window.addEventListener('bean-auth-change', event => {
     authStateReady = true
     authStateUser = event.detail.user
+    updateHeroGreeting(authStateUser)
 })
 
 function redirectToLogin() {
