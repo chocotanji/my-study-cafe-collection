@@ -2,10 +2,10 @@
   "name": "sikkemha",
   "version": "1.0.0",
   "description": "API Endpoints for Publishing and Searching",
-  "main": "backend/functions/api.js",
+  "main": "backend/functions/api.mjs",
   "scripts": {
-    "start": "node --env-file=.env backend/functions/api.js",
-    "dev": "node --watch --env-file=.env backend/functions/api.js",
+    "start": "node --env-file=.env backend/functions/api.mjs",
+    "dev": "node --watch --env-file=.env backend/functions/api.mjs",
     "dev:netlify": "npx --yes netlify-cli dev",
     "test": "node --test"
   },

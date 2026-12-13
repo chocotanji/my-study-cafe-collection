@@ -6,6 +6,13 @@ import { requireUser } from '../middleware/requireUser.js'
 import { isValidCafeId } from '../database/cafeIds.js'
 import { getPreferenceCollection } from '../database/preferences.js'
 import {
+    MAX_CAFE_PHOTOS,
+    cafePhotoKey,
+    ensurePhotoList,
+    isValidPhotoId,
+    publicPhotoList
+} from '../database/cafePhotos.js'
+import {
     AVATAR_MAX_BYTES,
     CAFÉ_PHOTO_MAX_BYTES,
     validateImage
@@ -38,7 +45,7 @@ async function sendBlob(req, res, key) {
         if (!blob) return res.status(404).json({ error: 'Photo was not found.' })
 
         const metadata = await store.getMetadata(key)
-        const contentType = metadata?.contentType || blob.type || 'application/octet-stream'
+        const contentType = metadata?.metadata?.contentType || blob.type || 'application/octet-stream'
         const arrayBuffer = await blob.arrayBuffer()
         res.set('Cache-Control', 'private, no-store')
         res.set('Content-Type', contentType)
@@ -55,20 +62,51 @@ photosRouter.get('/avatars/:userId', async (req, res) => {
     await sendBlob(req, res, `avatars/${req.user.id}`)
 })
 
-photosRouter.get('/cafe/:cafeId', async (req, res) => {
-    const cafeId = req.params.cafeId
+async function findOwnedProfile(req, res, cafeId) {
     if (!isValidCafeId(cafeId)) {
-        return res.status(400).json({ error: 'Cafe ID is invalid.' })
+        res.status(400).json({ error: 'Cafe ID is invalid.' })
+        return null
     }
 
     const config = getConfig()
     const preferences = await getPreferenceCollection(config)
-    const owned = await preferences.findOne({
+    const profile = await preferences.findOne({
         userId: req.user.id,
         cafeId,
         inCollection: { $ne: false }
     })
-    if (!owned) return res.status(403).json({ error: 'You can only read a photo on your own cafe profile.' })
+    if (!profile) {
+        res.status(403).json({ error: 'You can only read photos on your own cafe profile.' })
+        return null
+    }
+    return { preferences, profile }
+}
 
-    await sendBlob(req, res, `cafe-photos/${req.user.id}/${cafeId}`)
+// List the photos on a café profile (up to MAX_CAFE_PHOTOS).
+photosRouter.get('/cafe/:cafeId', async (req, res) => {
+    const cafeId = req.params.cafeId
+    const owned = await findOwnedProfile(req, res, cafeId)
+    if (!owned) return
+
+    const photos = await ensurePhotoList({
+        store: getPhotoStore(),
+        preferences: owned.preferences,
+        profile: owned.profile,
+        userId: req.user.id,
+        cafeId
+    })
+    res.set('Cache-Control', 'private, no-store')
+    res.json({ cafeId, maxPhotos: MAX_CAFE_PHOTOS, photos: publicPhotoList(photos) })
+})
+
+// Read one photo on a café profile.
+photosRouter.get('/cafe/:cafeId/:photoId', async (req, res) => {
+    const { cafeId, photoId } = req.params
+    if (!isValidPhotoId(photoId)) {
+        return res.status(400).json({ error: 'Photo ID is invalid.' })
+    }
+    const owned = await findOwnedProfile(req, res, cafeId)
+    if (!owned) return
+
+    await sendBlob(req, res, cafePhotoKey(req.user.id, cafeId, photoId))
 })

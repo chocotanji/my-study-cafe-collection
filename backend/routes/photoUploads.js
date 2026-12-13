@@ -6,6 +6,14 @@ import { isValidCafeId } from '../database/cafeIds.js'
 import { getPreferenceCollection } from '../database/preferences.js'
 import { requireUser } from '../middleware/requireUser.js'
 import {
+    MAX_CAFE_PHOTOS,
+    cafePhotoKey,
+    ensurePhotoList,
+    isValidPhotoId,
+    newPhotoId,
+    publicPhotoList
+} from '../database/cafePhotos.js'
+import {
     AVATAR_MAX_BYTES,
     CAFÉ_PHOTO_MAX_BYTES,
     validateImage
@@ -91,7 +99,20 @@ photoUploadsRouter.delete('/avatar', async (req, res) => {
     res.json({ avatarKey: null })
 })
 
-photoUploadsRouter.put('/:cafeId/photo', async (req, res) => {
+// Café profile photos: up to MAX_CAFE_PHOTOS per profile.
+async function findOwnedProfile(req, cafeId) {
+    const config = getConfig()
+    const preferences = await getPreferenceCollection(config)
+    const profile = await preferences.findOne({
+        userId: req.user.id,
+        cafeId,
+        inCollection: { $ne: false }
+    })
+    return { preferences, profile }
+}
+
+// Add one photo to a café profile.
+photoUploadsRouter.post('/:cafeId/photos', async (req, res) => {
     const cafeId = req.params.cafeId
     if (!isValidCafeId(cafeId)) {
         return res.status(400).json({ error: 'Cafe ID is invalid.' })
@@ -104,57 +125,81 @@ photoUploadsRouter.put('/:cafeId/photo', async (req, res) => {
         return res.status(415).json({ error: 'The image content does not match its declared type.' })
     }
 
-    const config = getConfig()
-    const preferences = await getPreferenceCollection(config)
-    const owned = await preferences.findOne({
-        userId: req.user.id,
-        cafeId,
-        inCollection: { $ne: false }
-    })
-    if (!owned) return res.status(404).json({ error: 'Add this cafe to your list before uploading a photo.' })
+    const { preferences, profile } = await findOwnedProfile(req, cafeId)
+    if (!profile) return res.status(404).json({ error: 'Add this cafe to your list before uploading a photo.' })
 
     const store = getPhotoStore()
     if (!store) {
-        return res.status(503).json({ error: 'Photo uploads require Netlify Blobs. Run `npm run dev:netlify` for photo features.' })
+        return res.status(503).json({ error: 'Photo storage is unavailable. Please try again.' })
     }
 
+    const userId = req.user.id
+    const photos = await ensurePhotoList({ store, preferences, profile, userId, cafeId })
+    if (photos.length >= MAX_CAFE_PHOTOS) {
+        return res.status(409).json({ error: `A café profile can have up to ${MAX_CAFE_PHOTOS} photos.` })
+    }
+
+    const photoId = newPhotoId()
+    const key = cafePhotoKey(userId, cafeId, photoId)
     try {
-        await store.set(
-            `cafe-photos/${req.user.id}/${cafeId}`,
-            req.body,
-            { metadata: { contentType: result.contentType } }
-        )
-        res.set('Cache-Control', 'private, no-store')
-        res.json({ cafeId, photoKey: `cafe-photos/${req.user.id}/${cafeId}` })
+        await store.set(key, req.body, { metadata: { contentType: result.contentType } })
     } catch (error) {
         console.error('Unable to save cafe photo:', error)
-        res.status(503).json({ error: 'Photo storage is unavailable. Please try again.' })
+        return res.status(503).json({ error: 'Photo storage is unavailable. Please try again.' })
     }
+
+    // Only add the photo while the profile still has room, so parallel
+    // uploads can never push it past the limit.
+    const added = await preferences.findOneAndUpdate(
+        {
+            userId,
+            cafeId,
+            inCollection: { $ne: false },
+            [`photos.${MAX_CAFE_PHOTOS - 1}`]: { $exists: false }
+        },
+        { $push: { photos: { id: photoId, createdAt: new Date() } } },
+        { returnDocument: 'after', projection: { photos: 1 } }
+    )
+
+    if (!added) {
+        await store.delete(key).catch(error => console.error('Unable to discard cafe photo:', error))
+        return res.status(409).json({ error: `A café profile can have up to ${MAX_CAFE_PHOTOS} photos.` })
+    }
+
+    res.set('Cache-Control', 'private, no-store')
+    res.status(201).json({ cafeId, photoId, photos: publicPhotoList(added.photos) })
 })
 
-photoUploadsRouter.delete('/:cafeId/photo', async (req, res) => {
-    const cafeId = req.params.cafeId
+// Remove one photo from a café profile.
+photoUploadsRouter.delete('/:cafeId/photos/:photoId', async (req, res) => {
+    const { cafeId, photoId } = req.params
     if (!isValidCafeId(cafeId)) {
         return res.status(400).json({ error: 'Cafe ID is invalid.' })
     }
+    if (!isValidPhotoId(photoId)) {
+        return res.status(400).json({ error: 'Photo ID is invalid.' })
+    }
 
-    const config = getConfig()
-    const preferences = await getPreferenceCollection(config)
-    const owned = await preferences.findOne({
-        userId: req.user.id,
-        cafeId,
-        inCollection: { $ne: false }
-    })
-    if (!owned) return res.status(403).json({ error: 'You can only remove a photo on your own cafe profile.' })
+    const { preferences, profile } = await findOwnedProfile(req, cafeId)
+    if (!profile) return res.status(403).json({ error: 'You can only remove a photo on your own cafe profile.' })
 
     const store = getPhotoStore()
+    const userId = req.user.id
+    await ensurePhotoList({ store, preferences, profile, userId, cafeId })
+
+    const updated = await preferences.findOneAndUpdate(
+        { userId, cafeId },
+        { $pull: { photos: { id: photoId } } },
+        { returnDocument: 'after', projection: { photos: 1 } }
+    )
+
     if (store) {
         try {
-            await store.delete(`cafe-photos/${req.user.id}/${cafeId}`)
+            await store.delete(cafePhotoKey(userId, cafeId, photoId))
         } catch (error) {
             console.error('Unable to delete cafe photo:', error)
         }
     }
     res.set('Cache-Control', 'private, no-store')
-    res.json({ cafeId, deleted: true })
+    res.json({ cafeId, photoId, deleted: true, photos: publicPhotoList(updated?.photos) })
 })

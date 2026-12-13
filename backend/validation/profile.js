@@ -9,10 +9,10 @@ export function validateProfile(input) {
 
     const name = typeof input.name === 'string' ? input.name.trim() : ''
     if (name.length < MIN_DISPLAY_NAME_LENGTH) {
-        return { valid: false, error: 'Display name must be at least 2 characters.' }
+        return { valid: false, error: 'Preferred name must be at least 2 characters.' }
     }
     if (name.length > MAX_DISPLAY_NAME_LENGTH) {
-        return { valid: false, error: 'Display name must be at most 30 characters.' }
+        return { valid: false, error: 'Preferred name must be at most 30 characters.' }
     }
 
     const bio = typeof input.bio === 'string' ? input.bio.trim() : ''

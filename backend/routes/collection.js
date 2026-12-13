@@ -6,6 +6,7 @@ import { getConfig } from '../config/environment.js'
 import { requireUser } from '../middleware/requireUser.js'
 import { emptyPreference, validateMapLocation } from '../validation/preferences.js'
 import { getStore } from '@netlify/blobs'
+import { allCafePhotoKeys } from '../database/cafePhotos.js'
 
 export const collectionRouter = express.Router()
 
@@ -101,15 +102,13 @@ collectionRouter.delete('/:cafeId', async (req, res) => {
 
     const config = getConfig()
     const preferences = await getPreferenceCollection(config)
-    const result = await preferences.deleteOne({ userId: req.user.id, cafeId })
-    if (result.deletedCount === 1 && (process.env.NETLIFY || process.env.NETLIFY_DEV)) {
-        try {
-            await getStore({ name: 'photos', consistency: 'strong' })
-                .delete(`cafe-photos/${req.user.id}/${cafeId}`)
-        } catch (error) {
-            console.error('Unable to delete cafe photo:', error)
-        }
+    const removed = await preferences.findOneAndDelete({ userId: req.user.id, cafeId })
+    if (removed && (process.env.NETLIFY || process.env.NETLIFY_DEV)) {
+        const store = getStore({ name: 'photos', consistency: 'strong' })
+        await Promise.all(allCafePhotoKeys(req.user.id, cafeId, removed.photos).map(key =>
+            store.delete(key).catch(error => console.error('Unable to delete cafe photo:', error))
+        ))
     }
 
-    res.json({ cafeId, inCollection: false, deleted: result.deletedCount === 1 })
+    res.json({ cafeId, inCollection: false, deleted: Boolean(removed) })
 })

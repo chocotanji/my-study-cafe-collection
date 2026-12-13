@@ -1,13 +1,18 @@
+import { fetchSessionUser, loadAuthedImage, signOut } from './auth-token.js'
+
 const authContainer = document.querySelector('#header-auth')
 
 function returnToCurrentPage() {
+    // From the login or sign-up page itself, return to the home page after
+    // authenticating rather than back to an auth page.
+    if (/^\/(login|signup)(\.html)?\/?$/.test(window.location.pathname)) return '/'
     return `${window.location.pathname}${window.location.search}${window.location.hash}`
 }
 
-function initials(name, email) {
+function initials(name, username) {
     const source = typeof name === 'string' && name.trim()
         ? name.trim()
-        : typeof email === 'string' ? email : ''
+        : typeof username === 'string' ? username : ''
     return source
         .split(/\s+/)
         .slice(0, 2)
@@ -44,16 +49,16 @@ function setHeaderState(user) {
     button.className = 'header-profile-button'
     button.setAttribute('aria-haspopup', 'menu')
     button.setAttribute('aria-expanded', 'false')
-    button.setAttribute('aria-label', `Open account menu for ${user.name || user.email}`)
+    button.setAttribute('aria-label', `Open account menu for ${user.name || user.displayUsername || user.username || 'your account'}`)
 
     if (user.avatarKey) {
         const photo = document.createElement('img')
-        photo.src = `/api/photos/avatars/${encodeURIComponent(user.id)}`
         photo.alt = ''
+        loadAuthedImage(photo, `/api/photos/avatars/${encodeURIComponent(user.id)}`)
         button.append(photo)
     } else {
         const monogram = document.createElement('span')
-        monogram.textContent = initials(user.name, user.email)
+        monogram.textContent = initials(user.name, user.displayUsername || user.username)
         monogram.setAttribute('aria-hidden', 'true')
         button.append(monogram)
     }
@@ -75,10 +80,7 @@ function setHeaderState(user) {
     logout.addEventListener('click', async () => {
         logout.disabled = true
         try {
-            await fetch('/api/auth/sign-out', {
-                method: 'POST',
-                credentials: 'same-origin'
-            })
+            await signOut()
         } finally {
             window.location.assign('/')
         }
@@ -134,13 +136,7 @@ function setHeaderState(user) {
 async function loadHeaderAuth() {
     authContainer.setAttribute('aria-busy', 'true')
     try {
-        const response = await fetch('/api/auth/get-session', { credentials: 'same-origin' })
-        if (!response.ok) {
-            setHeaderState(null)
-            return
-        }
-        const payload = await response.json()
-        setHeaderState(payload?.user ?? null)
+        setHeaderState(await fetchSessionUser())
     } catch {
         setHeaderState(null)
     } finally {

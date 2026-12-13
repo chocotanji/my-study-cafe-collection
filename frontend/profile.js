@@ -1,8 +1,9 @@
 import { authClient } from './auth-client.js'
+import { authFetch, loadAuthedImage } from './auth-token.js'
 
 const form = document.querySelector('#profile-form')
 const error = document.querySelector('#profile-error')
-const email = document.querySelector('#profile-email')
+const usernameField = document.querySelector('#profile-username')
 const nameInput = document.querySelector('#profile-name')
 const bio = document.querySelector('#profile-bio')
 const bioCount = document.querySelector('#bio-count')
@@ -32,13 +33,13 @@ async function loadProfile() {
         return
     }
     currentUser = user
-    email.value = user.email || ''
+    usernameField.value = user.displayUsername || user.username || ''
     nameInput.value = user.name || ''
     bio.value = user.bio || ''
     bioCount.textContent = `${bio.value.length} / 160`
 
     if (user.avatarKey) {
-        avatarPreview.src = `/api/photos/avatars/${encodeURIComponent(user.id)}`
+        loadAuthedImage(avatarPreview, `/api/photos/avatars/${encodeURIComponent(user.id)}`)
         avatarPreview.hidden = false
         avatarPlaceholder.hidden = true
         removeAvatar.hidden = false
@@ -126,25 +127,23 @@ form.addEventListener('submit', async event => {
 
     try {
         const name = nameInput.value.trim()
-        if (name.length < 2 || name.length > 30) throw new Error('Display name must be between 2 and 30 characters.')
+        if (name.length < 2 || name.length > 30) throw new Error('Preferred name must be between 2 and 30 characters.')
         if (bio.value.trim().length > 160) throw new Error('Bio must be at most 160 characters.')
 
         const result = await authClient.updateUser({ name, bio: bio.value.trim() })
         if (result.error) throw result.error
 
         if (pendingAvatar) {
-            const response = await fetch('/api/profile/avatar', {
+            const response = await authFetch('/api/profile/avatar', {
                 method: 'PUT',
-                credentials: 'same-origin',
                 headers: { 'Content-Type': pendingAvatar.type },
                 body: pendingAvatar
             })
             const payload = await response.json().catch(() => ({}))
             if (!response.ok) throw new Error(payload.error || 'The profile photo could not be saved.')
         } else if (avatarRemoved) {
-            const response = await fetch('/api/profile/avatar', {
-                method: 'DELETE',
-                credentials: 'same-origin'
+            const response = await authFetch('/api/profile/avatar', {
+                method: 'DELETE'
             })
             const payload = await response.json().catch(() => ({}))
             if (!response.ok) throw new Error(payload.error || 'The profile photo could not be removed.')

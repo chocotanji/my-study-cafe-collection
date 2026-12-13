@@ -7,7 +7,7 @@ BeanThere is a static café directory and private collection app. Guests can bro
 - Plain HTML, CSS and JavaScript ES modules
 - Express 5 on Netlify Functions through `serverless-http`
 - MongoDB with the official `mongodb` driver; no Mongoose
-- Better Auth with email/password and the MongoDB adapter
+- Better Auth with username/password and the MongoDB adapter
 - Netlify Blobs for private café and profile photos
 - Leaflet and OpenStreetMap
 
@@ -48,7 +48,9 @@ BETTER_AUTH_SECRET=<at-least-32-random-characters>
 BETTER_AUTH_URL=http://localhost:3000
 ```
 
-Use `http://localhost:8888` as `BETTER_AUTH_URL` for Netlify Dev, and the public Netlify URL in production.
+Use `http://localhost:8888` as `BETTER_AUTH_URL` for Netlify Dev. On Netlify, leave `BETTER_AUTH_URL` unset: the auth base URL is derived from the request and accepts the production site, deploy previews and branch deploys. Set `BETTER_AUTH_SECRET` in the Netlify environment variables; until it is set, a fallback key derived from `MONGODB_URI` is used and a warning is logged.
+
+Sessions are carried by a cookie and, for browsers that block cookies (for example when the site is shown inside another page), by a session token. The server returns the token via Better Auth's bearer plugin; `frontend/auth-token.js` stores it in `localStorage` and sends it as an `Authorization: Bearer` header on API requests and protected image loads.
 
 ## Run locally
 
@@ -77,29 +79,32 @@ Open `http://localhost:8888`. Plain Node does not provide the Netlify Blobs envi
 | `ALL` | `/api/auth/*` | Better Auth | Sign-up, log-in, log-out and session endpoints |
 | `GET` | `/api/collection` | Required | Read the user's saved cafés |
 | `POST` | `/api/collection/:cafeId` | Required | Add a café profile |
-| `DELETE` | `/api/collection/:cafeId` | Required | Delete a café profile and its photo |
+| `DELETE` | `/api/collection/:cafeId` | Required | Delete a café profile and all of its photos |
 | `PUT` | `/api/collection/:cafeId/location` | Required | Save a café map position |
 | `GET` | `/api/preferences` | Required | Read café preferences |
 | `PUT` | `/api/preferences/:cafeId` | Required | Save ratings, favourite, recommendation and notes |
 | `PUT` | `/api/profile` | Required | Save display name and bio |
 | `PUT` | `/api/profile/avatar` | Required | Upload/replace the owner's avatar |
 | `DELETE` | `/api/profile/avatar` | Required | Remove the owner's avatar |
-| `PUT` | `/api/collection/:cafeId/photo` | Required | Upload/replace a café photo |
-| `DELETE` | `/api/collection/:cafeId/photo` | Required | Remove the owner's café photo |
+| `POST` | `/api/collection/:cafeId/photos` | Required | Add a photo to a café profile (up to 5) |
+| `DELETE` | `/api/collection/:cafeId/photos/:photoId` | Required | Remove one photo from a café profile |
 | `GET` | `/api/photos/avatars/:userId` | Required + owner | Read the owner's avatar |
-| `GET` | `/api/photos/cafe/:cafeId` | Required + owner | Read the owner's café photo |
+| `GET` | `/api/photos/cafe/:cafeId` | Required + owner | List the photos on the owner's café profile |
+| `GET` | `/api/photos/cafe/:cafeId/:photoId` | Required + owner | Read one photo from the owner's café profile |
 
-Photo uploads use raw image bytes, not JSON/base64. Supported formats are JPEG, PNG and WebP. Café photos are limited to 2 MB and avatars to 1 MB. The server checks magic bytes and rejects SVG, GIF, PDF and mismatched content types.
+Photo uploads use raw image bytes, not JSON/base64. Supported formats are JPEG, PNG and WebP. Each café profile holds up to 5 photos of up to 2 MB each; avatars are limited to 1 MB. The list of photo IDs is stored on the profile document (`photos`) and each image is its own blob; a profile's single photo from before galleries existed is kept and listed as its first photo. The server checks magic bytes and rejects SVG, GIF, PDF and mismatched content types.
 
 ## Profile fields
 
 Accounts store only:
 
-- Email
+- Username (`username`, 3–30 letters, numbers, underscores or dots; unique, used to log in)
 - Password managed by Better Auth
-- Display name (`name`, 2–30 characters)
+- Preferred name (`name`, 2–30 characters)
 - Profile photo (`avatarKey`)
 - Short bio (optional, at most 160 characters)
+
+No email address is collected. Better Auth requires one internally, so sign-ups get a placeholder on the reserved `users.beanthere.invalid` domain. Accounts created before usernames existed can still log in with their email address.
 
 Café profiles are keyed by `userId` and `cafeId`. Existing anonymous `sessionId` documents and the old index are not modified or deleted.
 
