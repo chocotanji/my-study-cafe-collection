@@ -1,23 +1,28 @@
 import express from 'express'
 import serverless from 'serverless-http'
+import { toNodeHandler } from 'better-auth/node'
 import { getConfig } from '../config/environment.js'
 import { connectToDatabase } from '../database/connect.js'
-import { ensureAnonymousSession } from '../middleware/anonymousSession.js'
+import { auth } from '../auth.js'
 import { cafesRouter } from '../routes/cafes.js'
 import { collectionRouter } from '../routes/collection.js'
 import { preferencesRouter } from '../routes/preferences.js'
+import { profileRouter } from '../routes/profile.js'
+import { photosRouter } from '../routes/photos.js'
+import { photoUploadsRouter } from '../routes/photoUploads.js'
 
 export const app = express()
 
 app.disable('x-powered-by')
+app.all('/api/auth/*splat', toNodeHandler(auth))
 app.use(express.json({ limit: '10kb' }))
-app.get('/api/session', ensureAnonymousSession, (req, res) => {
-    // The page keeps this token and sends it back with every request.
-    res.json({ ok: true, token: req.anonymousSessionToken })
-})
+app.use('/api/profile', photoUploadsRouter)
+app.use('/api/collection', photoUploadsRouter)
+app.use('/api/photos', photosRouter)
 app.use('/api', cafesRouter)
 app.use('/api/collection', collectionRouter)
 app.use('/api/preferences', preferencesRouter)
+app.use('/api/profile', profileRouter)
 app.use('/api', (req, res) => {
     res.status(404).json({ error: 'API route not found.' })
 })

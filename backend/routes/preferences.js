@@ -2,7 +2,7 @@ import express from 'express'
 import { getPreferenceCollection } from '../database/preferences.js'
 import { isValidCafeId } from '../database/cafeIds.js'
 import { getConfig } from '../config/environment.js'
-import { ensureAnonymousSession } from '../middleware/anonymousSession.js'
+import { requireUser } from '../middleware/requireUser.js'
 import {
     LEGACY_FIELDS,
     normalizeStoredPreference,
@@ -11,7 +11,7 @@ import {
 
 export const preferencesRouter = express.Router()
 
-preferencesRouter.use(ensureAnonymousSession)
+preferencesRouter.use(requireUser)
 
 // Read: saved preferences for every cafe in the current browser's list.
 preferencesRouter.get('/', async (req, res) => {
@@ -19,8 +19,8 @@ preferencesRouter.get('/', async (req, res) => {
     const collection = await getPreferenceCollection(config)
     const preferences = await collection
         .find(
-            { sessionId: req.anonymousSessionId, inCollection: { $ne: false } },
-            { projection: { _id: 0, sessionId: 0 } }
+            { userId: req.user.id, inCollection: { $ne: false } },
+            { projection: { _id: 0, sessionId: 0, userId: 0 } }
         )
         .toArray()
 
@@ -43,7 +43,7 @@ preferencesRouter.put('/:cafeId', async (req, res) => {
     const collection = await getPreferenceCollection(config)
     const now = new Date()
     const update = await collection.updateOne(
-        { sessionId: req.anonymousSessionId, cafeId, inCollection: { $ne: false } },
+        { userId: req.user.id, cafeId, inCollection: { $ne: false } },
         {
             $set: { ...result.value, updatedAt: now },
             $unset: Object.fromEntries(LEGACY_FIELDS.map(field => [field, '']))

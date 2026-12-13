@@ -88,50 +88,38 @@ function emptyPreference(cafeId) {
     }
 }
 
-const SESSION_STORAGE_KEY = 'studyCafeSession'
-const SESSION_HEADER = 'X-Study-Session'
-const sessionTokenPattern = /^[a-f0-9]{64}$/
-let sessionToken = readStoredSessionToken()
-let sessionRequest
+let authStateReady = false
+let authStateUser = null
+let authStateRequest
 
-function readStoredSessionToken() {
-    try {
-        const stored = window.localStorage.getItem(SESSION_STORAGE_KEY)
-        return stored && sessionTokenPattern.test(stored) ? stored : null
-    } catch {
-        // Storage can be blocked, for example in some embedded previews.
-        return null
-    }
-}
+async function getAuthState() {
+    if (authStateReady) return authStateUser
+    if (authStateRequest) return authStateRequest
 
-function storeSessionToken(token) {
-    sessionToken = token
-    try {
-        window.localStorage.setItem(SESSION_STORAGE_KEY, token)
-    } catch {
-        // Fall back to keeping the token for this page view only.
-    }
-}
-
-// Every request carries the browser's anonymous token in a header, so the
-// list works even where the browser blocks the session cookie.
-function ensureSession() {
-    if (sessionToken) return Promise.resolve(sessionToken)
-
-    sessionRequest ??= fetch('/api/session', { credentials: 'same-origin' })
+    authStateRequest = fetch('/api/auth/get-session', { credentials: 'same-origin' })
         .then(async response => {
-            const payload = await readJson(response)
-            if (!response.ok || !sessionTokenPattern.test(payload.token ?? '')) {
-                throw new Error(payload.error ?? 'Your session could not be started. Please reload the page.')
-            }
-            storeSessionToken(payload.token)
-            return payload.token
+            if (!response.ok) return null
+            const payload = await response.json()
+            return payload?.user ?? null
         })
+        .catch(() => null)
         .finally(() => {
-            sessionRequest = undefined
+            authStateReady = true
+            authStateRequest = undefined
         })
 
-    return sessionRequest
+    authStateUser = await authStateRequest
+    return authStateUser
+}
+
+window.addEventListener('bean-auth-change', event => {
+    authStateReady = true
+    authStateUser = event.detail.user
+})
+
+function redirectToLogin() {
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    window.location.assign(`/login.html?redirect=${encodeURIComponent(returnTo)}`)
 }
 
 async function readJson(response) {
@@ -143,9 +131,7 @@ async function readJson(response) {
 }
 
 async function requestJson(url, options = {}) {
-    const token = await ensureSession()
     const headers = new Headers(options.headers)
-    headers.set(SESSION_HEADER, token)
 
     const response = await fetch(url, { ...options, headers, credentials: 'same-origin' })
     const payload = await readJson(response)
@@ -875,8 +861,151 @@ function makeBadges(preference) {
     return badges
 }
 
-function makePreferenceSummary(preference) {
+async function resizeCafePhoto(file) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        throw new Error('Choose a JPG, PNG or WebP image.')
+    }
+    if (file.size > 2 * 1024 * 1024) {
+        throw new Error('Café photo must be 2 MB or smaller.')
+    }
+
+    const bitmap = await createImageBitmap(file)
+    const longestSide = Math.max(bitmap.width, bitmap.height)
+    const scale = longestSide > 1200 ? 1200 / longestSide : 1
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext('2d')
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    if (!blob) throw new Error('This photo could not be processed.')
+    if (blob.size > 2 * 1024 * 1024) {
+        throw new Error('Café photo must be 2 MB or smaller after resizing.')
+    }
+    return blob
+}
+
+function makeCafePhotoField(cafeId, status) {
+    let pendingPhoto = null
+    let photoRemoved = false
+
+    const field = makeElement('div', 'cafe-photo-field')
+    const label = makeElement('label', null, 'Photo')
+    const drop = makeElement('div', 'cafe-photo-drop')
+    drop.tabIndex = 0
+    drop.setAttribute('role', 'button')
+    drop.setAttribute('aria-label', 'Choose or drag in a café photo')
+
+    const preview = document.createElement('img')
+    preview.className = 'cafe-photo-preview'
+    preview.alt = ''
+    preview.hidden = true
+    const placeholder = makeElement('span', 'cafe-photo-placeholder', 'Add a photo')
+    drop.append(preview, placeholder)
+
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/jpeg,image/png,image/webp'
+    input.hidden = true
+
+    const remove = makeElement('button', 'secondary-button cafe-photo-remove', 'Remove photo')
+    remove.type = 'button'
+    remove.hidden = true
+
+    const hint = makeElement('p', 'upload-hint', 'JPG, PNG or WebP, up to 2 MB.')
+
+    function showPreview(blob) {
+        const url = URL.createObjectURL(blob)
+        preview.src = url
+        preview.hidden = false
+        placeholder.hidden = true
+        remove.hidden = false
+    }
+
+    async function selectFile(file) {
+        if (!file) return
+        try {
+            pendingPhoto = await resizeCafePhoto(file)
+            photoRemoved = false
+            showPreview(pendingPhoto)
+            status.textContent = ''
+        } catch (error) {
+            pendingPhoto = null
+            status.textContent = error.message
+        }
+    }
+
+    drop.addEventListener('click', () => input.click())
+    drop.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            input.click()
+        }
+    })
+    drop.addEventListener('dragover', event => event.preventDefault())
+    drop.addEventListener('drop', event => {
+        event.preventDefault()
+        selectFile(event.dataTransfer?.files?.[0])
+    })
+    input.addEventListener('change', () => selectFile(input.files?.[0]))
+    remove.addEventListener('click', () => {
+        pendingPhoto = null
+        photoRemoved = true
+        input.value = ''
+        preview.removeAttribute('src')
+        preview.hidden = true
+        placeholder.hidden = false
+        remove.hidden = true
+    })
+
+    fetch(`/api/photos/cafe/${encodeURIComponent(cafeId)}`, { credentials: 'same-origin' })
+        .then(async response => {
+            if (!response.ok) return
+            const blob = await response.blob()
+            preview.src = URL.createObjectURL(blob)
+            preview.hidden = false
+            placeholder.hidden = true
+            remove.hidden = false
+        })
+        .catch(() => {})
+
+    label.append(drop, input)
+    field.append(label, remove, hint)
+    return {
+        field,
+        async save() {
+            if (pendingPhoto) {
+                const response = await fetch(`/api/collection/${encodeURIComponent(cafeId)}/photo`, {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': pendingPhoto.type },
+                    body: pendingPhoto
+                })
+                const payload = await response.json().catch(() => ({}))
+                if (!response.ok) throw new Error(payload.error || 'The café photo could not be saved.')
+            } else if (photoRemoved) {
+                const response = await fetch(`/api/collection/${encodeURIComponent(cafeId)}/photo`, {
+                    method: 'DELETE',
+                    credentials: 'same-origin'
+                })
+                const payload = await response.json().catch(() => ({}))
+                if (!response.ok) throw new Error(payload.error || 'The café photo could not be removed.')
+            }
+        }
+    }
+}
+
+function makePreferenceSummary(preference, cafe) {
     const summary = makeElement('div', 'preference-summary')
+
+    if (preference.cafeId) {
+        const photo = document.createElement('img')
+        photo.className = 'saved-cafe-photo'
+        photo.alt = `Your photo of ${getCafeName(cafe)}`
+        photo.src = `/api/photos/cafe/${encodeURIComponent(preference.cafeId)}`
+        photo.addEventListener('error', () => photo.remove())
+        summary.append(photo)
+    }
 
     if (hasRatings(preference)) {
         const list = makeElement('dl', 'rating-summary')
@@ -947,6 +1076,8 @@ function makePreferenceForm(cafe, preference, status) {
     notes.value = preference.personalNotes ?? ''
     notesLabel.append(notes)
 
+    const cafePhoto = makeCafePhotoField(cafeId, status)
+
     const actions = makeElement('div', 'form-actions')
     const saveButton = makeElement('button', 'primary-button', 'Save')
     saveButton.type = 'submit'
@@ -958,10 +1089,14 @@ function makePreferenceForm(cafe, preference, status) {
     })
     actions.append(cancelButton, saveButton)
 
-    form.append(ratingScaleHint, ratings, recommendGroup, notesLabel, actions)
+    form.append(ratingScaleHint, ratings, recommendGroup, notesLabel, cafePhoto.field, actions)
 
     form.addEventListener('submit', async event => {
         event.preventDefault()
+        if (!await getAuthState()) {
+            redirectToLogin()
+            return
+        }
         const formData = new FormData(form)
         const recommendValue = formData.get('recommend')
         const ratingValues = Object.fromEntries(RATING_FIELDS.map(({ field, lowerIsBetter }) => {
@@ -986,6 +1121,7 @@ function makePreferenceForm(cafe, preference, status) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             })
+            await cafePhoto.save()
             preferences.set(cafeId, { ...(preferences.get(cafeId) ?? {}), ...saved })
             syncSavedMarkers()
             openEditors.delete(cafeId)
@@ -1172,6 +1308,10 @@ function makeFavoriteButton(cafe) {
     updateFavoriteButton(button, cafe, Boolean(preferences.get(cafeId)?.favorite))
 
     button.addEventListener('click', async () => {
+        if (!await getAuthState()) {
+            redirectToLogin()
+            return
+        }
         const previous = { ...emptyPreference(cafeId), ...preferences.get(cafeId) }
         const nextFavorite = !previous.favorite
         const body = {
@@ -1294,6 +1434,10 @@ function makeCafeCard(cafe) {
         const addButton = makeElement('button', 'primary-button add-button', 'Add to List')
         addButton.type = 'button'
         addButton.addEventListener('click', async () => {
+            if (!await getAuthState()) {
+                redirectToLogin()
+                return
+            }
             addButton.disabled = true
             status.textContent = 'Adding to your list…'
             try {
@@ -1325,7 +1469,7 @@ function makeCafeCard(cafe) {
         return card
     }
 
-    profile.append(makePreferenceSummary(preference))
+    profile.append(makePreferenceSummary(preference, cafe))
 
     const actions = makeElement('div', 'form-actions profile-actions')
     const editButton = makeElement('button', 'primary-button edit-button', 'Edit')
@@ -1340,6 +1484,10 @@ function makeCafeCard(cafe) {
     deleteButton.type = 'button'
     deleteButton.setAttribute('aria-label', `Delete ${getCafeName(cafe)} from your list`)
     deleteButton.addEventListener('click', async () => {
+        if (!await getAuthState()) {
+            redirectToLogin()
+            return
+        }
         const confirmed = window.confirm(
             `Delete ${getCafeName(cafe)} from your list?\n\nThis permanently erases its ratings, notes, favourite and recommendation.`
         )
@@ -1482,11 +1630,16 @@ async function loadCafes(terms = '', selectedCafeId = '', { showSuggestions = fa
 
     try {
         const needSavedCafes = !savedCafesLoaded
-        const [cafes, savedPreferences, listedCafes] = await Promise.all([
-            requestJson(url),
-            requestJson('/api/preferences'),
-            needSavedCafes ? requestJson('/api/collection') : null
-        ])
+        const cafes = await requestJson(url)
+        const user = await getAuthState()
+        let savedPreferences = []
+        let listedCafes = null
+        if (user) {
+            [savedPreferences, listedCafes] = await Promise.all([
+                requestJson('/api/preferences'),
+                needSavedCafes ? requestJson('/api/collection') : null
+            ])
+        }
         if (requestId !== cafeLoadRequestId) return
 
         if (showSuggestions && searchInput.value.trim() === query) {

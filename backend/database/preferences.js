@@ -7,10 +7,16 @@ export async function getPreferenceCollection(config) {
     const collection = db.collection(config.userInputCollection)
 
     if (!indexPromise) {
-        indexPromise = collection.createIndex(
-            { sessionId: 1, cafeId: 1 },
-            { unique: true }
-        ).catch(error => {
+        indexPromise = Promise.all([
+            collection.createIndex(
+                { sessionId: 1, cafeId: 1 },
+                { unique: true }
+            ),
+            collection.createIndex(
+                { userId: 1, cafeId: 1 },
+                { unique: true }
+            )
+        ]).catch(error => {
             indexPromise = undefined
             throw error
         })

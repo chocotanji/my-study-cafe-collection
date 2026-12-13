@@ -1,136 +1,118 @@
-# Study Cafe Collection
+# BeanThere – Study Café Collection
 
-A personal cafe collection backed by two MongoDB databases on one cluster. `cafe_list` contains fixed cafe information and is read-only through this app. `user_input` stores each browser's personal cafe list: which cafes are on it, seven study ratings, a note, a favourite flag, and a recommendation. There are no accounts or public cafe-creation endpoints.
+BeanThere is a static café directory and private collection app. Guests can browse, search and view the map. A Better Auth account is required to save cafés, edit profiles, upload photos and maintain favourites.
+
+## Stack
+
+- Plain HTML, CSS and JavaScript ES modules
+- Express 5 on Netlify Functions through `serverless-http`
+- MongoDB with the official `mongodb` driver; no Mongoose
+- Better Auth with email/password and the MongoDB adapter
+- Netlify Blobs for private café and profile photos
+- Leaflet and OpenStreetMap
 
 ## Project layout
 
 ```text
 backend/
-  config/environment.js          Environment variables and database names
-  database/connect.js            Shared MongoClient connection
-  database/cafeIds.js            Cafe ID validation and lookup in the fixed directory
-  database/preferences.js        Shared per-browser preference collection
-  functions/api.js               Express app, Netlify handler, and local startup
-  middleware/anonymousSession.js  Per-browser HttpOnly session cookie
-  routes/cafes.js                Search fixed cafe records
-  routes/collection.js           Add cafes to, list, and delete cafe profiles from a browser's list
-  routes/preferences.js          Read and update per-browser cafe preferences
-  validation/preferences.js      Preference fields, defaults, and validation
+  auth.js                  Better Auth configuration
+  config/environment.js    Environment configuration
+  database/                MongoDB and preference collections
+  middleware/requireUser.js Auth-session middleware
+  routes/                  Cafés, collection, preferences, profile and photos
+  validation/              Hand-written validation and tests
 frontend/
-  index.html                     Cafe directory, personal list, filters, and search
-  script.js                      API requests, pagination, map, profiles, and preferences
-  style.css                      Responsive page styles
-  assets/                        Local illustrations and icons used by the page
-netlify.toml                     Netlify hosting and function routing
+  index.html               Directory, search, map and collection
+  login.html               Log-in page
+  signup.html              Sign-up page
+  profile.html             Profile editor
+  header.js                Shared session-aware header
+  script.js                Café directory behavior
+  style.css                Shared BeanThere design styles
+netlify.toml               Build, function bundling and `/api/*` routing
 ```
 
-## Configure the environment
+## Setup
 
-The two MongoDB URLs refer to the same cluster and credentials, with different database names. The app uses one `MONGODB_URI` to connect to the cluster, then selects the databases separately:
-
-```dotenv
-MONGODB_URI=mongodb+srv://username:password@cluster.example.mongodb.net/
-CAFE_DATABASE=cafe_list
-CAFE_COLLECTION="cafe list"
-USER_INPUT_DATABASE=user_input
-USER_INPUT_COLLECTION="user input"
-PORT=3000
-```
-
-All `.env*` files are intentionally ignored by Git, including `.env.example`. Create a local `.env` using the variable names above, enter a newly rotated URI, and never commit the file. Netlify uses the same variable names configured in its environment-variable settings; it does not read local `.env`.
-
-The cafe database user should have read access to `cafe_list` and read/write access to `user_input`. The app creates a unique index on the preference collection the first time preferences are saved.
-
-## Run locally
-
-Use Node.js 22 or newer. Run every command from the project directory containing `package.json`.
-
-### With the Netlify CLI (recommended)
-
-This runs the frontend, the `/api/*` rewrite and the API function the same way Netlify does in production, and loads the environment variables saved on Netlify, so no `.env` file is needed.
-
-```sh
-npm install
-npx netlify-cli login
-npx netlify-cli link
-npm run dev:netlify
-```
-
-`login` and `link` are only needed once; choose **my-study-cafe-collection** when linking. Then open [http://localhost:8888](http://localhost:8888). `npm run dev:netlify` runs `netlify-cli dev` through `npx`, so the CLI doesn't have to be installed globally. If you already have `netlify` installed, `netlify dev` does the same thing.
-
-If port 8888 is busy, run `npx netlify-cli dev --port 8890` and open that port instead. If cafes fail to load with a MongoDB connection error, add your IP address to the Atlas cluster's network access list.
-
-### With plain Node
+Use Node.js 22 or newer.
 
 ```sh
 npm install
 npm test
+```
+
+Copy `.env.example` to `.env` and configure MongoDB. Add a generated Better Auth secret:
+
+```dotenv
+BETTER_AUTH_SECRET=<at-least-32-random-characters>
+BETTER_AUTH_URL=http://localhost:3000
+```
+
+Use `http://localhost:8888` as `BETTER_AUTH_URL` for Netlify Dev, and the public Netlify URL in production.
+
+## Run locally
+
+Plain Node server:
+
+```sh
 npm run dev
 ```
 
-Create `.env` locally with the settings above first. Leave `NETLIFY` unset. The server connects to MongoDB before listening, and configuration or database connection errors are reported at startup. It serves both the page and the API on `PORT`, by default [http://localhost:3000](http://localhost:3000), and restarts when backend files change.
+Open `http://localhost:3000`.
 
-## Personal cafe list (CRUD)
+Netlify-compatible server, including photo uploads:
 
-1. **Create** – search the cafe directory and select **Add to my list**. This creates an empty cafe profile for the current browser and opens its review form.
-2. **Read** – the page opens with the fixed cafe directory; nine cafes are shown at a time, and **Loading More...** reveals the next group. Search matches the whole directory and works with the **All Cafés**, **Saved**, and **Favourite** filters. Each saved profile shows its ratings, note, favourite and recommendation badges, and a study score.
-3. **Update** – select **Edit** on a profile to change any rating, the note, the favourite flag, or the recommendation, then **Save**.
-Every cafe card also has a **View more** panel with the cafe's type, rating, price range, phone number, website, address, plus code, and opening hours for each day of the week (today, in Toronto time, is highlighted). These come from the fixed cafe record's `typeOfStore`, `rating`, `priceRange`, `phoneNo`, `webLink`, `address`, `plusCodes`, `hoursByDay`, and `operatingHoursRaw` fields.
+```sh
+npm run dev:netlify
+```
 
-4. **Delete** – select **Delete** and confirm. The cafe is removed from the list and everything saved for it is permanently erased. Adding it again starts a fresh profile.
-
-### Profile fields
-
-| Field | Values |
-| --- | --- |
-| `wifiQuality`, `powerOutlets`, `studyFriendly`, `spacious`, `cleanliness`, `foodAndDrinkQuality` | `null` (not rated) or a whole number 1–5, where 5 is best |
-| `noiseLevel` | `null` or a whole number 1–5, from 1 (silent) to 5 (loud) |
-| `favorite` | `true` or `false` |
-| `recommend` | `true` (recommend), `false` (don't recommend), or `null` (undecided) |
-| `personalNotes` | Text, up to 1,000 characters |
-
-Ratings are edited with whole-number 1–5 sliders and can be marked **Not rated**. A previously unrated slider starts at 3 when its profile is edited; the value is stored only after the user saves. The interface uses 1 as worst and 5 as best for every slider; the noise slider reverses the existing stored `noiseLevel` value so saved data remains compatible. The study score shown on each profile is the average of the ratings that have been filled in, with quieter cafes scoring higher. Ratings saved by earlier versions as `foodQuality` are read as `foodAndDrinkQuality` and replaced the next time the profile is saved.
-
-## Data behavior
-
-- Fixed cafe documents are read from `cafe_list`.`cafe list`. The app never inserts, updates, or deletes fixed cafe records; deleting a profile only affects the browser's own data in `user_input`.
-- The map legend switches between all saved cafe pins (**In Your List**) and only favourites (**Your Favourite**). Saved cafes use the map-pin SVG, while favourites in the favourite view use the heart SVG; search results that aren't in the list can still be pinned temporarily with **Show on Map**. Favouriting a cafe from the directory adds it to the browser's list so the favourite is saved.
-- Cafe records have addresses but no coordinates, so a pin's position is looked up through OpenStreetMap Nominatim when the cafe is added (or when **Show on map** is selected). The position is then saved on the cafe profile as `mapLocation`, so later visits show the pin without another lookup, and deleting the profile erases it. Lookups run one per second, as Nominatim's usage policy requires, and Toronto is added as search context when the address does not already mention it. Records that do include latitude/longitude or GeoJSON coordinates use them directly.
-- The map starts centered on Toronto and uses Leaflet and OpenStreetMap tiles.
-- A random token identifies an anonymous browser. No account or personal information is required. The page gets the token from `/api/session`, keeps it in `localStorage`, and sends it with every request in an `X-Study-Session` header, which keeps the list working even when the site is embedded in another page and the browser blocks its cookie. An HttpOnly cookie carrying the same token (valid for one year) remains as a fallback for direct API clients and for browsers that visited before the header existed; those browsers keep their existing list.
-- Each profile is one document in `user_input`.`user input`, keyed to a hash of the anonymous session and the cafe ID.
-- Profiles do not sync between devices. Clearing the browser's site data loses access to that browser's list.
+Open `http://localhost:8888`. Plain Node does not provide the Netlify Blobs environment, so photo upload routes return a clear message. Use Netlify Dev for avatar and café-photo features.
 
 ## API
 
-All responses are JSON. The list and search results return up to 200 fixed cafe documents, enough for the current 184-cafe directory.
+| Method | Path | Authentication | Behavior |
+| --- | --- | --- | --- |
+| `GET` | `/api/cafes` | Public | List fixed café records |
+| `GET` | `/api/cafes/search?terms=...` | Public | Search the fixed café directory |
+| `ALL` | `/api/auth/*` | Better Auth | Sign-up, log-in, log-out and session endpoints |
+| `GET` | `/api/collection` | Required | Read the user's saved cafés |
+| `POST` | `/api/collection/:cafeId` | Required | Add a café profile |
+| `DELETE` | `/api/collection/:cafeId` | Required | Delete a café profile and its photo |
+| `PUT` | `/api/collection/:cafeId/location` | Required | Save a café map position |
+| `GET` | `/api/preferences` | Required | Read café preferences |
+| `PUT` | `/api/preferences/:cafeId` | Required | Save ratings, favourite, recommendation and notes |
+| `PUT` | `/api/profile` | Required | Save display name and bio |
+| `PUT` | `/api/profile/avatar` | Required | Upload/replace the owner's avatar |
+| `DELETE` | `/api/profile/avatar` | Required | Remove the owner's avatar |
+| `PUT` | `/api/collection/:cafeId/photo` | Required | Upload/replace a café photo |
+| `DELETE` | `/api/collection/:cafeId/photo` | Required | Remove the owner's café photo |
+| `GET` | `/api/photos/avatars/:userId` | Required + owner | Read the owner's avatar |
+| `GET` | `/api/photos/cafe/:cafeId` | Required + owner | Read the owner's café photo |
 
-| Method | Path | Behavior |
-| --- | --- | --- |
-| `GET` | `/api/cafes` | List fixed cafe records |
-| `GET` | `/api/cafes/search?terms=quiet` | Case-insensitive literal search |
-| `GET` | `/api/session` | Start or resume an anonymous browser session |
-| `POST` | `/api/collection/:cafeId` | **Create** a cafe profile in the current browser's list (201 when new) |
-| `GET` | `/api/collection` | **Read** the cafes in the current browser's list |
-| `GET` | `/api/preferences` | **Read** the saved profile fields for every cafe in the list |
-| `PUT` | `/api/preferences/:cafeId` | **Update** a profile's ratings, note, favourite, and recommendation (404 if the cafe isn't in the list) |
-| `PUT` | `/api/collection/:cafeId/location` | Save the map position (`{ "lat": 43.65, "lng": -79.38 }`) of a cafe in the list |
-| `DELETE` | `/api/collection/:cafeId` | **Delete** a cafe profile and erase all of its saved data |
+Photo uploads use raw image bytes, not JSON/base64. Supported formats are JPEG, PNG and WebP. Café photos are limited to 2 MB and avatars to 1 MB. The server checks magic bytes and rejects SVG, GIF, PDF and mismatched content types.
 
-The earlier read paths `/api/items` and `/api/search?terms=...` remain aliases. Search matches cafe `title`, `name`, `cafeName`, `address`, or `location` fields. Adding a cafe only accepts IDs that exist in the fixed cafe collection.
+## Profile fields
 
-Example, with `netlify dev` running (use port 3000 instead with `npm run dev`):
+Accounts store only:
 
-```sh
-curl http://localhost:8888/api/cafes
-curl "http://localhost:8888/api/cafes/search?terms=quiet"
-```
+- Email
+- Password managed by Better Auth
+- Display name (`name`, 2–30 characters)
+- Profile photo (`avatarKey`)
+- Short bio (optional, at most 160 characters)
 
-A direct API client should first call `/api/session` and then either keep the returned cookie or send the returned `token` in an `X-Study-Session` header.
+Café profiles are keyed by `userId` and `cafeId`. Existing anonymous `sessionId` documents and the old index are not modified or deleted.
 
 ## Deploy to Netlify
 
-1. Deploy the repository with Netlify's Git integration. `netlify.toml` configures the `frontend` publish directory, `backend/functions`, and the `/api/*` rewrite.
-2. Add `MONGODB_URI`, `CAFE_DATABASE`, `CAFE_COLLECTION`, `USER_INPUT_DATABASE`, and `USER_INPUT_COLLECTION` to Netlify's environment variables for Functions. Mark only `MONGODB_URI` as sensitive; the database names and collection names are public configuration and should be non-sensitive. `PORT` is only used by `npm run dev` / `npm start` and does not need to be set on Netlify. The build configuration omits only those non-sensitive setting names from secret scanning; `MONGODB_URI` is not omitted.
-3. Configure Atlas Network Access for Netlify and use the least-privileged database roles described above.
-4. Verify `/`, `/api/cafes`, `/api/collection`, and `/api/preferences` in a deploy preview. Check Netlify function logs for database errors.
+Configure these environment variables in Netlify:
+
+- `MONGODB_URI`
+- `CAFE_DATABASE`
+- `CAFE_COLLECTION`
+- `USER_INPUT_DATABASE`
+- `USER_INPUT_COLLECTION`
+- `BETTER_AUTH_SECRET`
+- `BETTER_AUTH_URL`
+
+`BETTER_AUTH_SECRET` is sensitive. Database names are public configuration. The Netlify build keeps `@netlify/blobs`, Better Auth, the MongoDB adapter and Express available to the esbuild function bundle.

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile | BeanThere</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/header.js" type="module"></script>
+    <script src="/profile.js" type="module"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="BeanThere home">
+        <img class="brand-mark" src="/assets/logo.svg" alt="">
+        <span>BeanThere</span>
+      </a>
+      <div id="header-auth" class="header-auth" aria-label="Account"></div>
+    </header>
+    <main class="auth-main profile-main">
+      <section class="profile-card" aria-labelledby="profile-title">
+        <h1 id="profile-title">Profile</h1>
+        <p id="profile-error" class="auth-error" role="alert" aria-live="polite"></p>
+        <form id="profile-form" class="profile-form">
+          <div class="profile-photo-column">
+            <label for="profile-photo">Profile photo</label>
+            <div id="avatar-drop" class="avatar-drop" tabindex="0" role="button" aria-label="Choose a profile photo">
+              <img id="avatar-preview" alt="" hidden>
+              <span id="avatar-placeholder">Add photo</span>
+            </div>
+            <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <button id="remove-avatar" class="secondary-button" type="button" hidden>Remove photo</button>
+            <p class="upload-hint">JPG, PNG or WebP, up to 1 MB.</p>
+          </div>
+          <div class="profile-fields">
+            <label for="profile-email">Email
+              <input id="profile-email" type="email" readonly>
+            </label>
+            <label for="profile-name">Display name
+              <input id="profile-name" name="name" minlength="2" maxlength="30" required>
+            </label>
+            <label for="profile-bio">Bio
+              <textarea id="profile-bio" name="bio" maxlength="160" rows="5"></textarea>
+              <span id="bio-count" class="bio-count">0 / 160</span>
+            </label>
+            <button class="primary-button" type="submit">Save</button>
+          </div>
+        </form>
+      </section>
+    </main>
+    <footer class="site-footer"></footer>
+  </body>
+</html>

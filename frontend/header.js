@@ -1,0 +1,151 @@
+const authContainer = document.querySelector('#header-auth')
+
+function returnToCurrentPage() {
+    return `${window.location.pathname}${window.location.search}${window.location.hash}`
+}
+
+function initials(name, email) {
+    const source = typeof name === 'string' && name.trim()
+        ? name.trim()
+        : typeof email === 'string' ? email : ''
+    return source
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0]?.toUpperCase() ?? '')
+        .join('')
+        || 'B'
+}
+
+function setHeaderState(user) {
+    window.beanAuth = { user: user ?? null }
+    window.dispatchEvent(new CustomEvent('bean-auth-change', { detail: { user: user ?? null } }))
+
+    authContainer.replaceChildren()
+    if (!user) {
+        const login = document.createElement('a')
+        login.className = 'secondary-button header-login'
+        login.href = `/login.html?redirect=${encodeURIComponent(returnToCurrentPage())}`
+        login.textContent = 'Log in'
+
+        const signup = document.createElement('a')
+        signup.className = 'primary-button header-signup'
+        signup.href = `/signup.html?redirect=${encodeURIComponent(returnToCurrentPage())}`
+        signup.textContent = 'Sign up'
+
+        authContainer.append(login, signup)
+        return
+    }
+
+    const menuWrapper = document.createElement('div')
+    menuWrapper.className = 'profile-menu'
+
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'header-profile-button'
+    button.setAttribute('aria-haspopup', 'menu')
+    button.setAttribute('aria-expanded', 'false')
+    button.setAttribute('aria-label', `Open account menu for ${user.name || user.email}`)
+
+    if (user.avatarKey) {
+        const photo = document.createElement('img')
+        photo.src = `/api/photos/avatars/${encodeURIComponent(user.id)}`
+        photo.alt = ''
+        button.append(photo)
+    } else {
+        const monogram = document.createElement('span')
+        monogram.textContent = initials(user.name, user.email)
+        monogram.setAttribute('aria-hidden', 'true')
+        button.append(monogram)
+    }
+
+    const menu = document.createElement('div')
+    menu.className = 'header-profile-menu'
+    menu.setAttribute('role', 'menu')
+    menu.hidden = true
+
+    const profile = document.createElement('a')
+    profile.href = '/profile.html'
+    profile.setAttribute('role', 'menuitem')
+    profile.textContent = 'Profile'
+
+    const logout = document.createElement('button')
+    logout.type = 'button'
+    logout.setAttribute('role', 'menuitem')
+    logout.textContent = 'Log out'
+    logout.addEventListener('click', async () => {
+        logout.disabled = true
+        try {
+            await fetch('/api/auth/sign-out', {
+                method: 'POST',
+                credentials: 'same-origin'
+            })
+        } finally {
+            window.location.assign('/')
+        }
+    })
+
+    menu.append(profile, logout)
+
+    function closeMenu({ returnFocus = false } = {}) {
+        menu.hidden = true
+        button.setAttribute('aria-expanded', 'false')
+        if (returnFocus) button.focus()
+    }
+
+    button.addEventListener('click', () => {
+        const opening = menu.hidden
+        menu.hidden = !opening
+        button.setAttribute('aria-expanded', String(opening))
+        if (opening) profile.focus()
+    })
+
+    button.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            menu.hidden = false
+            button.setAttribute('aria-expanded', 'true')
+            profile.focus()
+        }
+    })
+
+    menu.addEventListener('keydown', event => {
+        const items = [...menu.querySelectorAll('[role="menuitem"]:not([disabled])')]
+        const index = items.indexOf(document.activeElement)
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            closeMenu({ returnFocus: true })
+        } else if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            items[(index + 1) % items.length]?.focus()
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            items[(index - 1 + items.length) % items.length]?.focus()
+        }
+    })
+
+    document.addEventListener('click', event => {
+        if (!menuWrapper.contains(event.target)) closeMenu()
+    })
+
+    menuWrapper.append(button, menu)
+    authContainer.append(menuWrapper)
+}
+
+async function loadHeaderAuth() {
+    authContainer.setAttribute('aria-busy', 'true')
+    try {
+        const response = await fetch('/api/auth/get-session', { credentials: 'same-origin' })
+        if (!response.ok) {
+            setHeaderState(null)
+            return
+        }
+        const payload = await response.json()
+        setHeaderState(payload?.user ?? null)
+    } catch {
+        setHeaderState(null)
+    } finally {
+        authContainer.removeAttribute('aria-busy')
+    }
+}
+
+loadHeaderAuth()

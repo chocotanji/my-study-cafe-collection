@@ -3,19 +3,20 @@ import { connectToDatabase } from '../database/connect.js'
 import { getPreferenceCollection } from '../database/preferences.js'
 import { cafeExists, isValidCafeId, toMongoId } from '../database/cafeIds.js'
 import { getConfig } from '../config/environment.js'
-import { ensureAnonymousSession } from '../middleware/anonymousSession.js'
+import { requireUser } from '../middleware/requireUser.js'
 import { emptyPreference, validateMapLocation } from '../validation/preferences.js'
+import { getStore } from '@netlify/blobs'
 
 export const collectionRouter = express.Router()
 
-collectionRouter.use(ensureAnonymousSession)
+collectionRouter.use(requireUser)
 
 // Read: cafes in the current browser's personal list.
 collectionRouter.get('/', async (req, res) => {
     const config = getConfig()
     const preferences = await getPreferenceCollection(config)
     const savedPreferences = await preferences.find(
-        { sessionId: req.anonymousSessionId, inCollection: { $ne: false } },
+        { userId: req.user.id, inCollection: { $ne: false } },
         { projection: { _id: 0, cafeId: 1 } }
     ).toArray()
 
@@ -45,7 +46,7 @@ collectionRouter.post('/:cafeId', async (req, res) => {
     }
 
     const preferences = await getPreferenceCollection(config)
-    const filter = { sessionId: req.anonymousSessionId, cafeId }
+    const filter = { userId: req.user.id, cafeId }
 
     // Earlier versions hid removed cafes instead of erasing them. Clear any
     // such leftover so a re-added cafe always starts with a fresh profile.
@@ -80,7 +81,7 @@ collectionRouter.put('/:cafeId/location', async (req, res) => {
     const config = getConfig()
     const preferences = await getPreferenceCollection(config)
     const update = await preferences.updateOne(
-        { sessionId: req.anonymousSessionId, cafeId, inCollection: { $ne: false } },
+        { userId: req.user.id, cafeId, inCollection: { $ne: false } },
         { $set: { mapLocation: result.value } }
     )
 
@@ -100,7 +101,15 @@ collectionRouter.delete('/:cafeId', async (req, res) => {
 
     const config = getConfig()
     const preferences = await getPreferenceCollection(config)
-    const result = await preferences.deleteOne({ sessionId: req.anonymousSessionId, cafeId })
+    const result = await preferences.deleteOne({ userId: req.user.id, cafeId })
+    if (result.deletedCount === 1 && (process.env.NETLIFY || process.env.NETLIFY_DEV)) {
+        try {
+            await getStore({ name: 'photos', consistency: 'strong' })
+                .delete(`cafe-photos/${req.user.id}/${cafeId}`)
+        } catch (error) {
+            console.error('Unable to delete cafe photo:', error)
+        }
+    }
 
     res.json({ cafeId, inCollection: false, deleted: result.deletedCount === 1 })
 })

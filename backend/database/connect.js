@@ -3,7 +3,7 @@ import { getConfig } from '../config/environment.js'
 
 let clientConnection
 
-function connectToClient() {
+export function connectToClient() {
     if (clientConnection) return clientConnection
 
     clientConnection = Promise.resolve().then(async () => {
