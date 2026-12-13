@@ -2670,7 +2670,7 @@ button,
 .profile-card {
   width: min(520px, 100%);
   padding: 32px;
-  border: 1px solid var(--line);
+  border: 2px solid #e0dcdb;
   border-radius: 30px;
   background: var(--card);
   color: var(--ink);
@@ -2927,17 +2927,11 @@ button,
   border-radius: 40px;
 }
 
-.bio-count,
 .upload-hint {
   color: var(--muted);
   font-family: 'Inria Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 400;
-}
-
-.bio-count {
-  justify-self: end;
-  margin-top: -8px;
 }
 
 .cafe-photo-field {
@@ -3456,4 +3450,14 @@ button,
 /* Signed-in hero greeting */
 .hero .hero-user-name {
   color: var(--orange);
+}
+
+/* Café opened from a map pin's "View cafe details": a dashed red ring drawn outside
+   the card (outline takes no space, so the card layout is unchanged). It is
+   removed as soon as the card is clicked, tapped or typed into. */
+.cafe-card.is-map-selected,
+.cafe-card.is-map-selected:focus,
+.cafe-card.is-map-selected:focus-visible {
+  outline: 3px dashed #b24e50;
+  outline-offset: 4px;
 }

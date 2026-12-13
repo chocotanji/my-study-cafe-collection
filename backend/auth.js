@@ -70,12 +70,6 @@ export const auth = betterAuth({
             enabled: true
         },
         additionalFields: {
-            bio: {
-                type: 'string',
-                required: false,
-                defaultValue: '',
-                input: true
-            },
             avatarKey: {
                 type: 'string',
                 required: false,

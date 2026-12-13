@@ -393,8 +393,88 @@ async function openCafeCard(cafeId) {
         }
     }
     if (!card) return
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    markSelectedCard(card)
     card.focus({ preventScroll: true })
+    await scrollCardIntoView(card)
+}
+
+// Freshly rendered cards only get their masonry height once the
+// ResizeObserver runs, so size them now; otherwise the grid is still
+// collapsed and the scroll stops short of the card.
+function sizeAllCardsForMasonry() {
+    if (!cardResizeObserver) return
+    for (const card of cafeList.querySelectorAll('.cafe-card')) sizeCardForMasonry(card)
+}
+
+function waitForScrollEnd() {
+    return new Promise(resolve => {
+        let timer
+        const finish = () => {
+            clearTimeout(timer)
+            window.removeEventListener('scroll', restart)
+            window.removeEventListener('scrollend', finish)
+            resolve()
+        }
+        // Treat the scroll as finished once it has been still for a moment.
+        const restart = () => {
+            clearTimeout(timer)
+            timer = setTimeout(finish, 150)
+        }
+        window.addEventListener('scroll', restart, { passive: true })
+        window.addEventListener('scrollend', finish, { once: true })
+        restart()
+    })
+}
+
+function isCardCentered(card) {
+    const rect = card.getBoundingClientRect()
+    const viewportHeight = window.innerHeight
+    if (rect.height >= viewportHeight) return Math.abs(rect.top) < 40
+    return Math.abs(rect.top + rect.height / 2 - viewportHeight / 2) < 40
+}
+
+// Cards above the target can still change height while the page scrolls
+// (masonry sizing, entrance animations), so check where the scroll ended
+// and correct it until the card is actually in view.
+async function scrollCardIntoView(card) {
+    // Stop correcting as soon as the visitor scrolls the page themselves.
+    let userScrolled = false
+    const stop = () => { userScrolled = true }
+    const userEvents = ['wheel', 'touchstart', 'keydown']
+    for (const type of userEvents) window.addEventListener(type, stop, { passive: true })
+
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    for (let attempt = 0; attempt < 3 && card.isConnected && !userScrolled; attempt += 1) {
+        sizeAllCardsForMasonry()
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        await waitForScrollEnd()
+        if (isCardCentered(card)) break
+    }
+    for (const type of userEvents) window.removeEventListener(type, stop)
+}
+
+// Outlines the card opened from the map until the visitor interacts with it.
+let selectedCard = null
+function clearSelectedCard() {
+    if (!selectedCard) return
+    selectedCard.classList.remove('is-map-selected')
+    selectedCard.removeEventListener('click', clearSelectedCard)
+    selectedCard.removeEventListener('keydown', clearSelectedCard)
+    selectedCard.removeEventListener('focusin', clearOnInnerFocus)
+    selectedCard = null
+}
+
+function clearOnInnerFocus(event) {
+    if (event.target !== selectedCard) clearSelectedCard()
+}
+
+function markSelectedCard(card) {
+    clearSelectedCard()
+    selectedCard = card
+    card.classList.add('is-map-selected')
+    card.addEventListener('click', clearSelectedCard)
+    card.addEventListener('keydown', clearSelectedCard)
+    card.addEventListener('focusin', clearOnInnerFocus)
 }
 
 function highlightCafeMarker(marker) {
