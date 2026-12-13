@@ -1,4 +1,5 @@
 import { authClient } from './auth-client.js'
+import { getPostAuthRedirect } from './redirect.js'
 
 const form = document.querySelector('#login-form')
 const error = document.querySelector('#login-error')
@@ -21,19 +22,20 @@ form.addEventListener('submit', async event => {
 
     const formData = new FormData(form)
     try {
-        const result = await authClient.signIn.email({
-            email: String(formData.get('email')).trim(),
-            password: String(formData.get('password')),
-            rememberMe: true
-        })
+        // Accounts created before usernames existed can still log in with
+        // their email address.
+        const identifier = String(formData.get('username')).trim()
+        const passwordValue = String(formData.get('password'))
+        const result = identifier.includes('@')
+            ? await authClient.signIn.email({ email: identifier, password: passwordValue, rememberMe: true })
+            : await authClient.signIn.username({ username: identifier, password: passwordValue, rememberMe: true })
         if (result.error) throw result.error
 
-        const redirect = new URLSearchParams(window.location.search).get('redirect')
-        window.location.assign(redirect?.startsWith('/') ? redirect : '/')
+        window.location.assign(getPostAuthRedirect())
     } catch (authError) {
         const message = authError?.message?.toLowerCase() ?? ''
         error.textContent = message.includes('invalid')
-            ? 'Email or password is incorrect.'
+            ? 'Username or password is incorrect.'
             : 'We could not log you in. Please check your details and try again.'
     } finally {
         submit.disabled = false

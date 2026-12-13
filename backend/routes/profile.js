@@ -21,7 +21,7 @@ profileRouter.put('/', async (req, res) => {
         })
 
         res.json({
-            email: updated.user?.email ?? req.user.email,
+            username: updated.user?.username ?? req.user.username ?? null,
             name: updated.user?.name ?? result.value.name,
             bio: updated.user?.bio ?? result.value.bio,
             avatarKey: updated.user?.avatarKey ?? req.user.avatarKey ?? null

@@ -1,4 +1,5 @@
 import { authClient } from './auth-client.js'
+import { getPostAuthRedirect } from './redirect.js'
 
 const form = document.querySelector('#signup-form')
 const error = document.querySelector('#signup-error')
@@ -20,10 +21,17 @@ form.addEventListener('submit', async event => {
     submit.textContent = 'Creating account…'
 
     const formData = new FormData(form)
+    const username = String(formData.get('username')).trim()
     const name = String(formData.get('name')).trim()
     const passwordValue = String(formData.get('password'))
     if (name.length < 2 || name.length > 30) {
-        error.textContent = 'Display name must be between 2 and 30 characters.'
+        error.textContent = 'Preferred name must be between 2 and 30 characters.'
+        submit.disabled = false
+        submit.textContent = 'Sign up'
+        return
+    }
+    if (!/^[A-Za-z0-9_.]{3,30}$/.test(username)) {
+        error.textContent = 'Username must be 3–30 letters, numbers, underscores or dots.'
         submit.disabled = false
         submit.textContent = 'Sign up'
         return
@@ -36,21 +44,23 @@ form.addEventListener('submit', async event => {
     }
 
     try {
+        // No email is collected; the server assigns an internal placeholder.
         const result = await authClient.signUp.email({
+            username,
             name,
-            email: String(formData.get('email')).trim(),
             password: passwordValue,
             bio: ''
         })
         if (result.error) throw result.error
 
-        const redirect = new URLSearchParams(window.location.search).get('redirect')
-        window.location.assign(redirect?.startsWith('/') ? redirect : '/')
+        window.location.assign(getPostAuthRedirect())
     } catch (authError) {
         const message = authError?.message?.toLowerCase() ?? ''
-        error.textContent = message.includes('exist')
-            ? 'An account already exists for that email. Try logging in.'
-            : 'We could not create your account. Please check your details and try again.'
+        error.textContent = message.includes('taken') || message.includes('exist')
+            ? 'That username is already taken. Try another, or log in.'
+            : authError?.message
+                ? `We could not create your account: ${authError.message}`
+                : 'We could not create your account. Please check your details and try again.'
     } finally {
         submit.disabled = false
         submit.textContent = 'Sign up'

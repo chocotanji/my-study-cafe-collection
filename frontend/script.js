@@ -1,3 +1,5 @@
+import { authFetch, fetchSessionUser, loadAuthedImage } from './auth-token.js'
+
 const cafeList = document.querySelector('#cafe-list')
 const pageTitle = document.querySelector('#page-title')
 const defaultPageTitle = pageTitle?.textContent ?? ''
@@ -116,12 +118,7 @@ async function getAuthState() {
     }
     if (authStateRequest) return authStateRequest
 
-    authStateRequest = fetch('/api/auth/get-session', { credentials: 'same-origin' })
-        .then(async response => {
-            if (!response.ok) return null
-            const payload = await response.json()
-            return payload?.user ?? null
-        })
+    authStateRequest = fetchSessionUser()
         .catch(() => null)
         .finally(() => {
             authStateReady = true
@@ -153,9 +150,7 @@ async function readJson(response) {
 }
 
 async function requestJson(url, options = {}) {
-    const headers = new Headers(options.headers)
-
-    const response = await fetch(url, { ...options, headers, credentials: 'same-origin' })
+    const response = await authFetch(url, options)
     const payload = await readJson(response)
 
     if (!response.ok) {
@@ -907,112 +902,170 @@ async function resizeCafePhoto(file) {
     return blob
 }
 
+const MAX_CAFE_PHOTOS = 5
+
+function cafePhotoUrl(cafeId, photoId) {
+    return `/api/photos/cafe/${encodeURIComponent(cafeId)}/${encodeURIComponent(photoId)}`
+}
+
+async function fetchCafePhotoList(cafeId) {
+    const payload = await requestJson(`/api/photos/cafe/${encodeURIComponent(cafeId)}`)
+    return Array.isArray(payload.photos) ? payload.photos : []
+}
+
+// Photo list for a saved café: from the loaded preferences when available,
+// otherwise from the server (which also carries over a pre-gallery photo).
+async function getCafePhotoList(cafeId) {
+    const known = preferences.get(cafeId)?.photos
+    if (Array.isArray(known)) return known
+    const photos = await fetchCafePhotoList(cafeId)
+    const existing = preferences.get(cafeId)
+    if (existing) preferences.set(cafeId, { ...existing, photos })
+    return photos
+}
+
+// Editor for up to MAX_CAFE_PHOTOS photos on a café profile. Changes are
+// collected locally and sent when the profile is saved.
 function makeCafePhotoField(cafeId, status) {
-    let pendingPhoto = null
-    let photoRemoved = false
+    // Each item: { id } for a saved photo, or { blob } for a new one.
+    let items = []
+    const removedIds = new Set()
 
     const field = makeElement('div', 'cafe-photo-field')
-    const label = makeElement('label', null, 'Photo')
-    const drop = makeElement('div', 'cafe-photo-drop')
-    drop.tabIndex = 0
-    drop.setAttribute('role', 'button')
-    drop.setAttribute('aria-label', 'Choose or drag in a café photo')
+    const heading = makeElement('div', 'cafe-photo-heading')
+    const title = makeElement('span', 'cafe-photo-title', 'Photos')
+    const count = makeElement('span', 'cafe-photo-count')
+    heading.append(title, count)
 
-    const preview = document.createElement('img')
-    preview.className = 'cafe-photo-preview'
-    preview.alt = ''
-    preview.hidden = true
-    const placeholder = makeElement('span', 'cafe-photo-placeholder', 'Add a photo')
-    drop.append(preview, placeholder)
+    const grid = makeElement('div', 'cafe-photo-grid')
+    grid.setAttribute('role', 'list')
 
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'image/jpeg,image/png,image/webp'
+    input.multiple = true
     input.hidden = true
 
-    const remove = makeElement('button', 'secondary-button cafe-photo-remove', 'Remove photo')
-    remove.type = 'button'
-    remove.hidden = true
+    const addTile = makeElement('div', 'cafe-photo-drop cafe-photo-add')
+    addTile.tabIndex = 0
+    addTile.setAttribute('role', 'button')
+    addTile.setAttribute('aria-label', 'Choose or drag in café photos')
+    addTile.append(makeElement('span', 'cafe-photo-placeholder', 'Add a photo'))
 
-    const hint = makeElement('p', 'upload-hint', 'JPG, PNG or WebP, up to 2 MB.')
+    const hint = makeElement('p', 'upload-hint', `Up to ${MAX_CAFE_PHOTOS} photos. JPG, PNG or WebP, up to 2 MB each.`)
 
-    function showPreview(blob) {
-        const url = URL.createObjectURL(blob)
-        preview.src = url
-        preview.hidden = false
-        placeholder.hidden = true
-        remove.hidden = false
+    function render() {
+        const tiles = items.map((item, index) => {
+            const tile = makeElement('div', 'cafe-photo-tile')
+            tile.setAttribute('role', 'listitem')
+            const img = document.createElement('img')
+            img.className = 'cafe-photo-preview'
+            img.alt = `Photo ${index + 1}`
+            if (item.blob) {
+                item.url ??= URL.createObjectURL(item.blob)
+                img.src = item.url
+            } else if (item.url) {
+                img.src = item.url
+            } else {
+                loadAuthedImage(img, cafePhotoUrl(cafeId, item.id)).then(loaded => {
+                    if (loaded) item.url = img.src
+                })
+            }
+            const remove = makeElement('button', 'cafe-photo-remove-tile', '×')
+            remove.type = 'button'
+            remove.setAttribute('aria-label', `Remove photo ${index + 1}`)
+            remove.addEventListener('click', () => {
+                if (item.id) removedIds.add(item.id)
+                if (item.blob && item.url) URL.revokeObjectURL(item.url)
+                items = items.filter(other => other !== item)
+                render()
+                addTile.focus()
+            })
+            tile.append(img, remove)
+            return tile
+        })
+
+        addTile.hidden = items.length >= MAX_CAFE_PHOTOS
+        grid.replaceChildren(...tiles, addTile)
+        count.textContent = `${items.length} / ${MAX_CAFE_PHOTOS}`
     }
 
-    async function selectFile(file) {
-        if (!file) return
-        try {
-            pendingPhoto = await resizeCafePhoto(file)
-            photoRemoved = false
-            showPreview(pendingPhoto)
-            status.textContent = ''
-        } catch (error) {
-            pendingPhoto = null
-            status.textContent = error.message
+    async function selectFiles(fileList) {
+        const files = [...(fileList ?? [])]
+        if (files.length === 0) return
+        const room = MAX_CAFE_PHOTOS - items.length
+        if (room <= 0) {
+            status.textContent = `A café profile can have up to ${MAX_CAFE_PHOTOS} photos.`
+            return
         }
+        status.textContent = files.length > room
+            ? `Only ${room} more photo${room === 1 ? '' : 's'} can be added; the rest were skipped.`
+            : ''
+        for (const file of files.slice(0, room)) {
+            try {
+                items.push({ blob: await resizeCafePhoto(file) })
+            } catch (error) {
+                status.textContent = error.message
+            }
+        }
+        input.value = ''
+        render()
     }
 
-    drop.addEventListener('click', () => input.click())
-    drop.addEventListener('keydown', event => {
+    addTile.addEventListener('click', () => input.click())
+    addTile.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
             input.click()
         }
     })
-    drop.addEventListener('dragover', event => event.preventDefault())
-    drop.addEventListener('drop', event => {
+    addTile.addEventListener('dragover', event => event.preventDefault())
+    addTile.addEventListener('drop', event => {
         event.preventDefault()
-        selectFile(event.dataTransfer?.files?.[0])
+        selectFiles(event.dataTransfer?.files)
     })
-    input.addEventListener('change', () => selectFile(input.files?.[0]))
-    remove.addEventListener('click', () => {
-        pendingPhoto = null
-        photoRemoved = true
-        input.value = ''
-        preview.removeAttribute('src')
-        preview.hidden = true
-        placeholder.hidden = false
-        remove.hidden = true
-    })
+    input.addEventListener('change', () => selectFiles(input.files))
 
-    fetch(`/api/photos/cafe/${encodeURIComponent(cafeId)}`, { credentials: 'same-origin' })
-        .then(async response => {
-            if (!response.ok) return
-            const blob = await response.blob()
-            preview.src = URL.createObjectURL(blob)
-            preview.hidden = false
-            placeholder.hidden = true
-            remove.hidden = false
+    render()
+    getCafePhotoList(cafeId)
+        .then(photos => {
+            const pending = items.filter(item => item.blob)
+            items = [...photos.filter(({ id }) => !removedIds.has(id)).map(({ id }) => ({ id })), ...pending]
+                .slice(0, MAX_CAFE_PHOTOS)
+            render()
         })
         .catch(() => {})
 
-    label.append(drop, input)
-    field.append(label, remove, hint)
+    field.append(heading, grid, input, hint)
     return {
         field,
+        // Applies removals, then uploads, and returns the saved photo list.
         async save() {
-            if (pendingPhoto) {
-                const response = await fetch(`/api/collection/${encodeURIComponent(cafeId)}/photo`, {
-                    method: 'PUT',
-                    credentials: 'same-origin',
-                    headers: { 'Content-Type': pendingPhoto.type },
-                    body: pendingPhoto
+            let photos = null
+            for (const photoId of removedIds) {
+                const response = await authFetch(`/api/collection/${encodeURIComponent(cafeId)}/photos/${encodeURIComponent(photoId)}`, {
+                    method: 'DELETE'
                 })
                 const payload = await response.json().catch(() => ({}))
-                if (!response.ok) throw new Error(payload.error || 'The café photo could not be saved.')
-            } else if (photoRemoved) {
-                const response = await fetch(`/api/collection/${encodeURIComponent(cafeId)}/photo`, {
-                    method: 'DELETE',
-                    credentials: 'same-origin'
-                })
-                const payload = await response.json().catch(() => ({}))
-                if (!response.ok) throw new Error(payload.error || 'The café photo could not be removed.')
+                if (!response.ok) throw new Error(payload.error || 'A café photo could not be removed.')
+                photos = payload.photos ?? photos
             }
+            removedIds.clear()
+
+            for (const item of items.filter(entry => entry.blob)) {
+                const response = await authFetch(`/api/collection/${encodeURIComponent(cafeId)}/photos`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': item.blob.type },
+                    body: item.blob
+                })
+                const payload = await response.json().catch(() => ({}))
+                if (!response.ok) throw new Error(payload.error || 'A café photo could not be saved.')
+                item.id = payload.photoId
+                delete item.blob
+                photos = payload.photos ?? photos
+            }
+
+            return photos ?? await fetchCafePhotoList(cafeId)
         }
     }
 }
@@ -1021,12 +1074,23 @@ function makePreferenceSummary(preference, cafe) {
     const summary = makeElement('div', 'preference-summary')
 
     if (preference.cafeId) {
-        const photo = document.createElement('img')
-        photo.className = 'saved-cafe-photo'
-        photo.alt = `Your photo of ${getCafeName(cafe)}`
-        photo.src = `/api/photos/cafe/${encodeURIComponent(preference.cafeId)}`
-        photo.addEventListener('error', () => photo.remove())
-        summary.append(photo)
+        const gallery = makeElement('div', 'saved-cafe-photos')
+        gallery.hidden = true
+        summary.append(gallery)
+        getCafePhotoList(preference.cafeId)
+            .then(photos => {
+                const images = photos.slice(0, MAX_CAFE_PHOTOS).map((photo, index) => {
+                    const img = document.createElement('img')
+                    img.className = 'saved-cafe-photo'
+                    img.alt = `Your photo ${index + 1} of ${getCafeName(cafe)}`
+                    img.addEventListener('error', () => img.remove())
+                    loadAuthedImage(img, cafePhotoUrl(preference.cafeId, photo.id))
+                    return img
+                })
+                gallery.replaceChildren(...images)
+                gallery.hidden = images.length === 0
+            })
+            .catch(() => {})
     }
 
     if (hasRatings(preference)) {
@@ -1143,8 +1207,8 @@ function makePreferenceForm(cafe, preference, status) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             })
-            await cafePhoto.save()
-            preferences.set(cafeId, { ...(preferences.get(cafeId) ?? {}), ...saved })
+            const photos = await cafePhoto.save()
+            preferences.set(cafeId, { ...(preferences.get(cafeId) ?? {}), ...saved, photos })
             syncSavedMarkers()
             openEditors.delete(cafeId)
             cardMessages.set(cafeId, 'Preferences saved.')

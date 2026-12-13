@@ -22,11 +22,11 @@
         <p class="auth-intro">Create your private study café collection.</p>
         <p id="signup-error" class="auth-error" role="alert" aria-live="polite"></p>
         <form id="signup-form" class="auth-form">
-          <label for="signup-name">Display name
-            <input id="signup-name" name="name" minlength="2" maxlength="30" autocomplete="name" required>
+          <label for="signup-name">Preferred name
+            <input id="signup-name" name="name" minlength="2" maxlength="30" autocomplete="nickname" required>
           </label>
-          <label for="signup-email">Email
-            <input id="signup-email" name="email" type="email" autocomplete="email" required>
+          <label for="signup-username">Username
+            <input id="signup-username" name="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+" title="3–30 letters, numbers, underscores or dots" autocomplete="username" autocapitalize="none" spellcheck="false" required>
           </label>
           <label for="signup-password">Password
             <span class="password-row">
