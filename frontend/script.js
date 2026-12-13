@@ -959,8 +959,8 @@ function makeBadges(preference) {
 }
 
 async function resizeCafePhoto(file) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        throw new Error('Choose a JPG, PNG or WebP image.')
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+        throw new Error('Choose a JPG or PNG image.')
     }
     if (file.size > 2 * 1024 * 1024) {
         throw new Error('Café photo must be 2 MB or smaller.')
@@ -1022,7 +1022,7 @@ function makeCafePhotoField(cafeId, status) {
 
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = 'image/jpeg,image/png,image/webp'
+    input.accept = 'image/jpeg,image/png'
     input.multiple = true
     input.hidden = true
 
@@ -1032,7 +1032,7 @@ function makeCafePhotoField(cafeId, status) {
     addTile.setAttribute('aria-label', 'Choose or drag in café photos')
     addTile.append(makeElement('span', 'cafe-photo-placeholder', 'Add a photo'))
 
-    const hint = makeElement('p', 'upload-hint', `Up to ${MAX_CAFE_PHOTOS} photos. JPG, PNG or WebP, up to 2 MB each.`)
+    const hint = makeElement('p', 'upload-hint', `Up to ${MAX_CAFE_PHOTOS} photos. JPG or PNG, up to 2 MB each.`)
 
     function render() {
         const tiles = items.map((item, index) => {
@@ -1150,6 +1150,107 @@ function makeCafePhotoField(cafeId, status) {
     }
 }
 
+// Full-size viewer for a café profile's saved photos: a dimmed backdrop,
+// the photo centred with a "Go Back" link above it, and previous/next
+// buttons on either side to step through every photo on that card.
+let photoViewer = null
+
+function getPhotoViewer() {
+    if (photoViewer) return photoViewer
+
+    const overlay = makeElement('div', 'photo-viewer')
+    overlay.hidden = true
+    overlay.setAttribute('role', 'dialog')
+    overlay.setAttribute('aria-modal', 'true')
+    overlay.setAttribute('aria-label', 'Café photo')
+
+    const prev = makeElement('button', 'photo-viewer-nav photo-viewer-prev', '‹')
+    prev.type = 'button'
+    prev.setAttribute('aria-label', 'Previous photo')
+    const next = makeElement('button', 'photo-viewer-nav photo-viewer-next', '›')
+    next.type = 'button'
+    next.setAttribute('aria-label', 'Next photo')
+
+    const stage = makeElement('figure', 'photo-viewer-stage')
+    const back = makeElement('button', 'photo-viewer-back', '← Go Back')
+    back.type = 'button'
+    const image = makeElement('img', 'photo-viewer-image')
+    const counter = makeElement('figcaption', 'photo-viewer-counter')
+    stage.append(back, image, counter)
+    overlay.append(prev, stage, next)
+    document.body.append(overlay)
+
+    const state = { photos: [], index: 0, returnFocus: null }
+
+    const show = index => {
+        const total = state.photos.length
+        state.index = (index + total) % total
+        const photo = state.photos[state.index]
+        image.src = photo.src
+        image.alt = photo.alt
+        counter.textContent = `${state.index + 1} / ${total}`
+        const multiple = total > 1
+        prev.hidden = !multiple
+        next.hidden = !multiple
+        counter.hidden = !multiple
+    }
+
+    const close = () => {
+        overlay.hidden = true
+        document.body.classList.remove('photo-viewer-open')
+        document.removeEventListener('keydown', onKeydown)
+        image.removeAttribute('src')
+        state.returnFocus?.focus?.()
+        state.returnFocus = null
+    }
+
+    const onKeydown = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            close()
+        } else if (event.key === 'ArrowLeft' && state.photos.length > 1) {
+            event.preventDefault()
+            show(state.index - 1)
+        } else if (event.key === 'ArrowRight' && state.photos.length > 1) {
+            event.preventDefault()
+            show(state.index + 1)
+        } else if (event.key === 'Tab') {
+            // Keep keyboard focus inside the viewer while it is open.
+            const focusable = [back, prev, next].filter(element => !element.hidden)
+            const position = focusable.indexOf(document.activeElement)
+            const step = event.shiftKey ? -1 : 1
+            event.preventDefault()
+            focusable[(position + step + focusable.length) % focusable.length].focus()
+        }
+    }
+
+    back.addEventListener('click', close)
+    prev.addEventListener('click', () => show(state.index - 1))
+    next.addEventListener('click', () => show(state.index + 1))
+    // Clicking the dark backdrop (outside the photo and buttons) also closes it.
+    overlay.addEventListener('click', event => {
+        if (event.target === overlay || event.target === stage) close()
+    })
+
+    photoViewer = {
+        open(photos, index, returnFocus) {
+            state.photos = photos
+            state.returnFocus = returnFocus ?? null
+            show(index)
+            overlay.hidden = false
+            document.body.classList.add('photo-viewer-open')
+            document.addEventListener('keydown', onKeydown)
+            back.focus()
+        }
+    }
+    return photoViewer
+}
+
+function openPhotoViewer(photos, index, returnFocus) {
+    if (!photos.length) return
+    getPhotoViewer().open(photos, index, returnFocus)
+}
+
 function makePreferenceSummary(preference, cafe) {
     const summary = makeElement('div', 'preference-summary')
 
@@ -1159,16 +1260,31 @@ function makePreferenceSummary(preference, cafe) {
         summary.append(gallery)
         getCafePhotoList(preference.cafeId)
             .then(photos => {
-                const images = photos.slice(0, MAX_CAFE_PHOTOS).map((photo, index) => {
+                const buttons = photos.slice(0, MAX_CAFE_PHOTOS).map((photo, index) => {
+                    const button = makeElement('button', 'saved-cafe-photo-button')
+                    button.type = 'button'
+                    button.setAttribute('aria-label', `View photo ${index + 1} of ${getCafeName(cafe)} full size`)
                     const img = document.createElement('img')
                     img.className = 'saved-cafe-photo'
                     img.alt = `Your photo ${index + 1} of ${getCafeName(cafe)}`
-                    img.addEventListener('error', () => img.remove())
+                    img.addEventListener('error', () => {
+                        button.remove()
+                        gallery.hidden = gallery.childElementCount === 0
+                    })
                     loadAuthedImage(img, cafePhotoUrl(preference.cafeId, photo.id))
-                    return img
+                    button.append(img)
+                    button.addEventListener('click', () => {
+                        // Only photos that have finished loading can be shown.
+                        const loaded = [...gallery.querySelectorAll('img.saved-cafe-photo')]
+                            .filter(image => image.currentSrc || image.src)
+                        const start = loaded.indexOf(img)
+                        if (start === -1) return
+                        openPhotoViewer(loaded.map(image => ({ src: image.src, alt: image.alt })), start, button)
+                    })
+                    return button
                 })
-                gallery.replaceChildren(...images)
-                gallery.hidden = images.length === 0
+                gallery.replaceChildren(...buttons)
+                gallery.hidden = buttons.length === 0
             })
             .catch(() => {})
     }
