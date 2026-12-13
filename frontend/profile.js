@@ -5,8 +5,6 @@ const form = document.querySelector('#profile-form')
 const error = document.querySelector('#profile-error')
 const usernameField = document.querySelector('#profile-username')
 const nameInput = document.querySelector('#profile-name')
-const bio = document.querySelector('#profile-bio')
-const bioCount = document.querySelector('#bio-count')
 const photoInput = document.querySelector('#profile-photo')
 const avatarDrop = document.querySelector('#avatar-drop')
 const avatarPreview = document.querySelector('#avatar-preview')
@@ -27,10 +25,6 @@ function showError(message) {
     error.textContent = message
 }
 
-bio.addEventListener('input', () => {
-    bioCount.textContent = `${bio.value.length} / 160`
-})
-
 async function loadProfile() {
     const result = await authClient.getSession()
     const user = result.data?.user
@@ -42,8 +36,6 @@ async function loadProfile() {
     currentUser = user
     usernameField.value = user.displayUsername || user.username || ''
     nameInput.value = user.name || ''
-    bio.value = user.bio || ''
-    bioCount.textContent = `${bio.value.length} / 160`
 
     pendingAvatar = null
     avatarRemoved = false
@@ -178,9 +170,8 @@ form.addEventListener('submit', async event => {
     try {
         const name = nameInput.value.trim()
         if (name.length < 2 || name.length > 30) throw new Error('Preferred name must be between 2 and 30 characters.')
-        if (bio.value.trim().length > 160) throw new Error('Bio must be at most 160 characters.')
 
-        const result = await authClient.updateUser({ name, bio: bio.value.trim() })
+        const result = await authClient.updateUser({ name })
         if (result.error) throw result.error
 
         if (pendingAvatar) {

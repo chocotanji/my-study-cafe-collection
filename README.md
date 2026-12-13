@@ -83,7 +83,7 @@ Open `http://localhost:8888`. Plain Node does not provide the Netlify Blobs envi
 | `PUT` | `/api/collection/:cafeId/location` | Required | Save a café map position |
 | `GET` | `/api/preferences` | Required | Read café preferences |
 | `PUT` | `/api/preferences/:cafeId` | Required | Save ratings, favourite, recommendation and notes |
-| `PUT` | `/api/profile` | Required | Save display name and bio |
+| `PUT` | `/api/profile` | Required | Save display name |
 | `PUT` | `/api/profile/avatar` | Required | Upload/replace the owner's avatar |
 | `DELETE` | `/api/profile/avatar` | Required | Remove the owner's avatar |
 | `POST` | `/api/collection/:cafeId/photos` | Required | Add a photo to a café profile (up to 6) |
@@ -102,7 +102,6 @@ Accounts store only:
 - Password managed by Better Auth
 - Preferred name (`name`, 2–30 characters)
 - Profile photo (`avatarKey`)
-- Short bio (optional, at most 160 characters)
 
 No email address is collected. Better Auth requires one internally, so sign-ups get a placeholder on the reserved `users.beanthere.invalid` domain. Accounts created before usernames existed can still log in with their email address.
 
