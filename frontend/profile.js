@@ -38,11 +38,19 @@ async function loadProfile() {
     bio.value = user.bio || ''
     bioCount.textContent = `${bio.value.length} / 160`
 
+    pendingAvatar = null
+    avatarRemoved = false
+    photoInput.value = ''
     if (user.avatarKey) {
         loadAuthedImage(avatarPreview, `/api/photos/avatars/${encodeURIComponent(user.id)}`)
         avatarPreview.hidden = false
         avatarPlaceholder.hidden = true
         removeAvatar.hidden = false
+    } else {
+        avatarPreview.removeAttribute('src')
+        avatarPreview.hidden = true
+        avatarPlaceholder.hidden = false
+        removeAvatar.hidden = true
     }
 }
 
@@ -159,3 +167,9 @@ form.addEventListener('submit', async event => {
 })
 
 loadProfile()
+
+// Coming back with the browser's Back button restores this page from a cache
+// as it was when it was left; reload the saved profile instead.
+window.addEventListener('pageshow', event => {
+    if (event.persisted) loadProfile()
+})

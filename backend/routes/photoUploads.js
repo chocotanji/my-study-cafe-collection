@@ -1,4 +1,5 @@
 import express from 'express'
+import { ObjectId } from 'mongodb'
 import { getStore } from '@netlify/blobs'
 import { getConfig } from '../config/environment.js'
 import { connectToDatabase } from '../database/connect.js'
@@ -42,6 +43,14 @@ function validateUploadHeaders(req, res, maximumBytes) {
     return true
 }
 
+// Better Auth's MongoDB adapter stores each user's id as an ObjectId in `_id`,
+// while the session exposes it as a string. Match either form.
+function userFilter(userId) {
+    const ids = [userId]
+    if (ObjectId.isValid(userId)) ids.push(new ObjectId(userId))
+    return { _id: { $in: ids } }
+}
+
 function getPhotoStore() {
     if (!process.env.NETLIFY && !process.env.NETLIFY_DEV) return null
     return getStore({ name: 'photos', consistency: 'strong' })
@@ -66,10 +75,13 @@ photoUploadsRouter.put('/avatar', async (req, res) => {
 
         const config = getConfig()
         const db = await connectToDatabase(config.userInputDatabase)
-        await db.collection('user').updateOne(
-            { $or: [{ id: req.user.id }, { _id: req.user.id }] },
+        const updated = await db.collection('user').updateOne(
+            userFilter(req.user.id),
             { $set: { avatarKey: key } }
         )
+        if (updated.matchedCount === 0) {
+            throw new Error('No user record matched the session user')
+        }
 
         res.set('Cache-Control', 'private, no-store')
         res.json({ avatarKey: key })
@@ -92,7 +104,7 @@ photoUploadsRouter.delete('/avatar', async (req, res) => {
     const config = getConfig()
     const db = await connectToDatabase(config.userInputDatabase)
     await db.collection('user').updateOne(
-        { $or: [{ id: req.user.id }, { _id: req.user.id }] },
+        userFilter(req.user.id),
         { $set: { avatarKey: null } }
     )
     res.set('Cache-Control', 'private, no-store')

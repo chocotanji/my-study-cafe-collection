@@ -902,7 +902,7 @@ async function resizeCafePhoto(file) {
     return blob
 }
 
-const MAX_CAFE_PHOTOS = 5
+const MAX_CAFE_PHOTOS = 6
 
 function cafePhotoUrl(cafeId, photoId) {
     return `/api/photos/cafe/${encodeURIComponent(cafeId)}/${encodeURIComponent(photoId)}`
