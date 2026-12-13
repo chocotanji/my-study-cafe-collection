@@ -51,16 +51,29 @@ function setHeaderState(user) {
     button.setAttribute('aria-expanded', 'false')
     button.setAttribute('aria-label', `Open account menu for ${user.name || user.displayUsername || user.username || 'your account'}`)
 
+    // The profile picture and username together form one button that opens
+    // the account menu (Profile / Log out).
+    const avatar = document.createElement('span')
+    avatar.className = 'header-avatar'
+    avatar.setAttribute('aria-hidden', 'true')
     if (user.avatarKey) {
         const photo = document.createElement('img')
         photo.alt = ''
         loadAuthedImage(photo, `/api/photos/avatars/${encodeURIComponent(user.id)}`)
-        button.append(photo)
+        avatar.append(photo)
     } else {
-        const monogram = document.createElement('span')
-        monogram.textContent = initials(user.name, user.displayUsername || user.username)
-        monogram.setAttribute('aria-hidden', 'true')
-        button.append(monogram)
+        avatar.textContent = initials(user.name, user.displayUsername || user.username)
+    }
+    button.append(avatar)
+
+    const usernameText = user.displayUsername || user.username || user.name || ''
+    if (usernameText) {
+        const usernameLabel = document.createElement('span')
+        usernameLabel.className = 'header-username'
+        usernameLabel.textContent = usernameText
+        usernameLabel.setAttribute('aria-hidden', 'true')
+        button.title = usernameText
+        button.append(usernameLabel)
     }
 
     const menu = document.createElement('div')
@@ -131,6 +144,7 @@ function setHeaderState(user) {
 
     menuWrapper.append(button, menu)
     authContainer.append(menuWrapper)
+
 }
 
 async function loadHeaderAuth() {
