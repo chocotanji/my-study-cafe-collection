@@ -145,3 +145,10 @@ async function loadHeaderAuth() {
 }
 
 loadHeaderAuth()
+
+// Pages restored with the browser's Back/Forward buttons come from a cache
+// and would otherwise show the account as it was when the page was left
+// (for example, before a new profile photo was saved).
+window.addEventListener('pageshow', event => {
+    if (event.persisted) loadHeaderAuth()
+})

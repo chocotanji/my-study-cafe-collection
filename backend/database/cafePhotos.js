@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 // Each café profile can hold up to this many photos. The list of photo IDs is
 // stored on the profile document (`photos`), and every image is its own blob.
-export const MAX_CAFE_PHOTOS = 5
+export const MAX_CAFE_PHOTOS = 6
 
 // Photos uploaded before multiple photos were supported were stored under a
 // single key per café. That photo is kept and listed with this ID.
