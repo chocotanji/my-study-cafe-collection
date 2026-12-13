@@ -22,7 +22,7 @@
         <section class="profile-card" aria-labelledby="profile-title">
           <h1 id="profile-title">Profile</h1>
           <p id="profile-error" class="auth-error" role="alert" aria-live="polite"></p>
-          <form id="profile-form" class="profile-form">
+          <form id="profile-form" class="profile-form" data-mode="view">
             <div class="profile-photo-column">
               <label for="profile-photo">Profile photo</label>
               <div id="avatar-drop" class="avatar-drop" tabindex="0" role="button" aria-label="Choose a profile photo">
@@ -31,18 +31,19 @@
               </div>
               <input id="profile-photo" type="file" accept="image/jpeg,image/png" hidden>
               <button id="remove-avatar" class="secondary-button" type="button" hidden>Remove photo</button>
-              <p class="upload-hint">JPG or PNG, up to 1 MB.</p>
+              <p id="upload-hint" class="upload-hint" hidden>JPG or PNG, up to 1 MB.</p>
             </div>
             <div class="profile-fields">
               <label for="profile-name">Preferred name
-                <input id="profile-name" name="name" minlength="2" maxlength="30" required>
+                <input id="profile-name" name="name" minlength="2" maxlength="30" required readonly>
               </label>
               <label for="profile-username">Username
                 <input id="profile-username" readonly>
               </label>
               <div class="profile-form-actions">
-                <button class="primary-button" type="submit">Save</button>
-                <button id="delete-account-button" class="secondary-button" type="button">Delete account</button>
+                <button id="edit-profile-button" class="secondary-button" type="button">Edit</button>
+                <button id="save-profile-button" class="primary-button" type="submit" hidden>Save</button>
+                <button id="delete-account-button" class="secondary-button" type="button" hidden>Delete account</button>
               </div>
             </div>
           </form>

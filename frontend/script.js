@@ -104,7 +104,7 @@ function updateHeroGreeting(user) {
     }
 
     const greeting = document.createElement('span')
-    greeting.textContent = 'Welcome back,'
+    greeting.textContent = 'Hello there,'
     const name = document.createElement('span')
     name.className = 'hero-user-name'
     name.textContent = `${user.name}!`

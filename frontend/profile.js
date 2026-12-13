@@ -10,6 +10,9 @@ const avatarDrop = document.querySelector('#avatar-drop')
 const avatarPreview = document.querySelector('#avatar-preview')
 const avatarPlaceholder = document.querySelector('#avatar-placeholder')
 const removeAvatar = document.querySelector('#remove-avatar')
+const uploadHint = document.querySelector('#upload-hint')
+const editButton = document.querySelector('#edit-profile-button')
+const saveButton = document.querySelector('#save-profile-button')
 const deleteAccountButton = document.querySelector('#delete-account-button')
 const deleteAccountDialog = document.querySelector('#delete-account-dialog')
 const deleteAccountForm = document.querySelector('#delete-account-form')
@@ -20,6 +23,36 @@ const confirmDeleteAccount = document.querySelector('#confirm-delete-account')
 let pendingAvatar = null
 let avatarRemoved = false
 let currentUser = null
+let editing = false
+let hasAvatar = false
+
+// The profile opens read-only with a single Edit button. Editing shows the
+// photo controls, Save and Delete account; saving switches back.
+function setEditing(value) {
+    editing = value
+    form.dataset.mode = value ? 'edit' : 'view'
+    editButton.hidden = value
+    saveButton.hidden = !value
+    deleteAccountButton.hidden = !value
+    uploadHint.hidden = !value
+    removeAvatar.hidden = !(value && hasAvatar)
+    nameInput.readOnly = !value
+    avatarPlaceholder.textContent = value ? 'Add photo' : 'No photo'
+    if (value) {
+        avatarDrop.setAttribute('role', 'button')
+        avatarDrop.setAttribute('tabindex', '0')
+        avatarDrop.setAttribute('aria-label', 'Choose a profile photo')
+    } else {
+        avatarDrop.removeAttribute('role')
+        avatarDrop.removeAttribute('tabindex')
+        avatarDrop.removeAttribute('aria-label')
+    }
+}
+
+function setHasAvatar(value) {
+    hasAvatar = value
+    removeAvatar.hidden = !(editing && value)
+}
 
 function showError(message) {
     error.textContent = message
@@ -44,13 +77,14 @@ async function loadProfile() {
         loadAuthedImage(avatarPreview, `/api/photos/avatars/${encodeURIComponent(user.id)}`)
         avatarPreview.hidden = false
         avatarPlaceholder.hidden = true
-        removeAvatar.hidden = false
+        setHasAvatar(true)
     } else {
         avatarPreview.removeAttribute('src')
         avatarPreview.hidden = true
         avatarPlaceholder.hidden = false
-        removeAvatar.hidden = true
+        setHasAvatar(false)
     }
+    setEditing(false)
 }
 
 function setAvatarPreview(file) {
@@ -58,7 +92,7 @@ function setAvatarPreview(file) {
     avatarPreview.src = url
     avatarPreview.hidden = false
     avatarPlaceholder.hidden = true
-    removeAvatar.hidden = false
+    setHasAvatar(true)
 }
 
 async function resizeSquare(file, size = 256) {
@@ -83,8 +117,17 @@ async function resizeSquare(file, size = 256) {
     return blob
 }
 
-avatarDrop.addEventListener('click', () => photoInput.click())
+editButton.addEventListener('click', () => {
+    showError('')
+    setEditing(true)
+    nameInput.focus()
+})
+
+avatarDrop.addEventListener('click', () => {
+    if (editing) photoInput.click()
+})
 avatarDrop.addEventListener('keydown', event => {
+    if (!editing) return
     if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
         photoInput.click()
@@ -93,6 +136,7 @@ avatarDrop.addEventListener('keydown', event => {
 avatarDrop.addEventListener('dragover', event => event.preventDefault())
 avatarDrop.addEventListener('drop', event => {
     event.preventDefault()
+    if (!editing) return
     const file = event.dataTransfer?.files?.[0]
     if (!file) return
     const transfer = new DataTransfer()
@@ -122,7 +166,7 @@ removeAvatar.addEventListener('click', () => {
     avatarPreview.removeAttribute('src')
     avatarPreview.hidden = true
     avatarPlaceholder.hidden = false
-    removeAvatar.hidden = true
+    setHasAvatar(false)
 })
 
 deleteAccountButton.addEventListener('click', () => {
@@ -163,7 +207,8 @@ deleteAccountForm.addEventListener('submit', async event => {
 form.addEventListener('submit', async event => {
     event.preventDefault()
     showError('')
-    const submit = form.querySelector('[type="submit"]')
+    if (!editing) return
+    const submit = saveButton
     submit.disabled = true
     submit.textContent = 'Saving…'
 
@@ -190,7 +235,11 @@ form.addEventListener('submit', async event => {
             if (!response.ok) throw new Error(payload.error || 'The profile photo could not be removed.')
         }
 
-        window.location.assign('/')
+        // Stay on the profile: reload the saved details, switch back to the
+        // read-only view and refresh the header avatar.
+        await loadProfile()
+        window.dispatchEvent(new Event('profile-updated'))
+        editButton.focus()
     } catch (caught) {
         showError(caught.message || 'Your profile could not be saved.')
     } finally {

@@ -160,6 +160,10 @@ async function loadHeaderAuth() {
 
 loadHeaderAuth()
 
+// The profile page announces a saved profile so the header avatar and name
+// update without reloading the page.
+window.addEventListener('profile-updated', () => loadHeaderAuth())
+
 // Pages restored with the browser's Back/Forward buttons come from a cache
 // and would otherwise show the account as it was when the page was left
 // (for example, before a new profile photo was saved).
