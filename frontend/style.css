@@ -3452,12 +3452,23 @@ button,
   color: var(--orange);
 }
 
-/* Café opened from a map pin's "View cafe details": a dashed red ring drawn outside
-   the card (outline takes no space, so the card layout is unchanged). It is
-   removed as soon as the card is clicked, tapped or typed into. */
+/* No focus rings anywhere on the site: this overrides the browser defaults and
+   every focus outline above, including the ring on the open profile menu button. */
+*:focus,
+*:focus-visible,
+*:focus-within,
+.header-profile-button[aria-expanded='true'] {
+  outline: none !important;
+}
+
+/* The one exception: a café opened from a map pin's "View cafe details" gets a
+   dashed red ring drawn outside the card (outline takes no space, so the card
+   layout is unchanged). It is removed as soon as the card is clicked, tapped or
+   typed into. */
 .cafe-card.is-map-selected,
 .cafe-card.is-map-selected:focus,
-.cafe-card.is-map-selected:focus-visible {
-  outline: 3px dashed #b24e50;
+.cafe-card.is-map-selected:focus-visible,
+.cafe-card.is-map-selected:focus-within {
+  outline: 3px dashed #b24e50 !important;
   outline-offset: 4px;
 }
