@@ -17,24 +17,27 @@
       <div id="header-auth" class="header-auth" aria-label="Account"></div>
     </header>
     <main class="auth-main">
-      <section class="auth-card" aria-labelledby="login-title">
-        <h1 id="login-title">Log in</h1>
-        <p class="auth-intro">Welcome back to your study café collection.</p>
-        <p id="login-error" class="auth-error" role="alert" aria-live="polite"></p>
-        <form id="login-form" class="auth-form">
-          <label for="login-username">Username
-            <input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-          </label>
-          <label for="login-password">Password
-            <span class="password-row">
-              <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-              <button type="button" class="password-toggle" aria-controls="login-password" aria-pressed="false">Show</button>
-            </span>
-          </label>
-          <button class="primary-button" type="submit">Log in</button>
-        </form>
-        <p class="auth-switch">New to BeanThere? <a href="/signup.html">Sign up</a></p>
-      </section>
+      <div class="auth-stack">
+        <a class="back-home" href="/"><span aria-hidden="true">←</span> Go back home</a>
+        <section class="auth-card" aria-labelledby="login-title">
+          <h1 id="login-title">Log in</h1>
+          <p class="auth-intro">Welcome back to your study café collection.</p>
+          <p id="login-error" class="auth-error" role="alert" aria-live="polite"></p>
+          <form id="login-form" class="auth-form">
+            <label for="login-username">Username
+              <input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </label>
+            <label for="login-password">Password
+              <span class="password-row">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                <button type="button" class="password-toggle" aria-controls="login-password" aria-pressed="false">Show</button>
+              </span>
+            </label>
+            <button class="primary-button" type="submit">Log in</button>
+          </form>
+          <p class="auth-switch">New to BeanThere? <a href="/signup.html">Sign up</a></p>
+        </section>
+      </div>
     </main>
     <footer class="site-footer"></footer>
   </body>
