@@ -92,7 +92,7 @@ Open `http://localhost:8888`. Plain Node does not provide the Netlify Blobs envi
 | `GET` | `/api/photos/cafe/:cafeId` | Required + owner | List the photos on the owner's café profile |
 | `GET` | `/api/photos/cafe/:cafeId/:photoId` | Required + owner | Read one photo from the owner's café profile |
 
-Photo uploads use raw image bytes, not JSON/base64. Supported formats are JPEG, PNG and WebP. Each café profile holds up to 6 photos of up to 2 MB each; avatars are limited to 1 MB. The list of photo IDs is stored on the profile document (`photos`) and each image is its own blob; a profile's single photo from before galleries existed is kept and listed as its first photo. The server checks magic bytes and rejects SVG, GIF, PDF and mismatched content types.
+Photo uploads use raw image bytes, not JSON/base64. Supported formats are JPEG and PNG. Each café profile holds up to 6 photos of up to 2 MB each; avatars are limited to 1 MB. The list of photo IDs is stored on the profile document (`photos`) and each image is its own blob; a profile's single photo from before galleries existed is kept and listed as its first photo. The server checks magic bytes and rejects WebP, SVG, GIF, PDF and mismatched content types.
 
 ## Profile fields
 

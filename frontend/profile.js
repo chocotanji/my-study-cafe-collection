@@ -62,8 +62,8 @@ function setAvatarPreview(file) {
 }
 
 async function resizeSquare(file, size = 256) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        throw new Error('Choose a JPG, PNG or WebP image.')
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+        throw new Error('Choose a JPG or PNG image.')
     }
     if (file.size > 1024 * 1024) {
         throw new Error('Profile photo must be 1 MB or smaller.')

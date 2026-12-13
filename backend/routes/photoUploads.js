@@ -30,8 +30,8 @@ photoUploadsRouter.use(express.raw({
 
 function validateUploadHeaders(req, res, maximumBytes) {
     const headerType = req.headers['content-type']?.split(';')[0].trim().toLowerCase()
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(headerType)) {
-        res.status(415).json({ error: 'Unsupported image type. Use JPEG, PNG or WebP.' })
+    if (!['image/jpeg', 'image/png'].includes(headerType)) {
+        res.status(415).json({ error: 'Unsupported image type. Use JPEG or PNG.' })
         return false
     }
     if (req.body && req.body.length > maximumBytes) {
