@@ -17,27 +17,30 @@
       <div id="header-auth" class="header-auth" aria-label="Account"></div>
     </header>
     <main class="auth-main">
-      <section class="auth-card" aria-labelledby="signup-title">
-        <h1 id="signup-title">Sign up</h1>
-        <p class="auth-intro">Create your private study café collection.</p>
-        <p id="signup-error" class="auth-error" role="alert" aria-live="polite"></p>
-        <form id="signup-form" class="auth-form">
-          <label for="signup-name">Preferred name
-            <input id="signup-name" name="name" minlength="2" maxlength="30" autocomplete="nickname" required>
-          </label>
-          <label for="signup-username">Username
-            <input id="signup-username" name="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+" title="3–30 letters, numbers, underscores or dots" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-          </label>
-          <label for="signup-password">Password
-            <span class="password-row">
-              <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
-              <button type="button" class="password-toggle" aria-controls="signup-password" aria-pressed="false">Show</button>
-            </span>
-          </label>
-          <button class="primary-button" type="submit">Sign up</button>
-        </form>
-        <p class="auth-switch">Already have an account? <a href="/login.html">Log in</a></p>
-      </section>
+      <div class="auth-stack">
+        <a class="back-home" href="/"><span aria-hidden="true">←</span> Go back home</a>
+        <section class="auth-card" aria-labelledby="signup-title">
+          <h1 id="signup-title">Sign up</h1>
+          <p class="auth-intro">Create your private study café collection.</p>
+          <p id="signup-error" class="auth-error" role="alert" aria-live="polite"></p>
+          <form id="signup-form" class="auth-form">
+            <label for="signup-name">Preferred name
+              <input id="signup-name" name="name" minlength="2" maxlength="30" autocomplete="nickname" required>
+            </label>
+            <label for="signup-username">Username
+              <input id="signup-username" name="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+" title="3–30 letters, numbers, underscores or dots" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </label>
+            <label for="signup-password">Password
+              <span class="password-row">
+                <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+                <button type="button" class="password-toggle" aria-controls="signup-password" aria-pressed="false">Show</button>
+              </span>
+            </label>
+            <button class="primary-button" type="submit">Sign up</button>
+          </form>
+          <p class="auth-switch">Already have an account? <a href="/login.html">Log in</a></p>
+        </section>
+      </div>
     </main>
     <footer class="site-footer"></footer>
   </body>

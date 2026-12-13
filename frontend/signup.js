@@ -1,5 +1,4 @@
 import { authClient } from './auth-client.js'
-import { getPostAuthRedirect } from './redirect.js'
 
 const form = document.querySelector('#signup-form')
 const error = document.querySelector('#signup-error')
@@ -52,7 +51,9 @@ form.addEventListener('submit', async event => {
         })
         if (result.error) throw result.error
 
-        window.location.assign(getPostAuthRedirect())
+        // New accounts start on their profile so they can add a photo and
+        // check their details before exploring cafés.
+        window.location.assign('/profile.html')
     } catch (authError) {
         const message = authError?.message?.toLowerCase() ?? ''
         error.textContent = message.includes('taken') || message.includes('exist')
