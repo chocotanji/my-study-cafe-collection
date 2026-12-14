@@ -3696,3 +3696,26 @@ body.photo-viewer-open {
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+/* ---- Profile view / edit modes ----
+   The profile opens read-only; the photo is only clickable while editing. */
+
+.profile-form input[readonly] {
+  background: var(--paper);
+  cursor: default;
+}
+
+.profile-form input[readonly]:focus {
+  outline: none;
+}
+
+.profile-form[data-mode='view'] .avatar-drop {
+  border-style: solid;
+  cursor: default;
+}
+
+/* Buttons such as Save set their own display value, which would otherwise
+   override the hidden attribute and keep them visible in view mode. */
+.profile-form [hidden] {
+  display: none !important;
+}
