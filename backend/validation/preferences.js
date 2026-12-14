@@ -3,17 +3,21 @@ export const MAX_PERSONAL_NOTES_LENGTH = 1000
 // Every rating is optional and, when set, a whole number from 1 to 5.
 // noiseLevel runs from 1 (silent) to 5 (loud); all others treat 5 as best.
 export const RATING_FIELDS = [
-    ['wifiQuality', 'Wi-Fi quality'],
-    ['powerOutlets', 'Power outlets'],
-    ['studyFriendly', 'Study friendliness'],
     ['spacious', 'Spaciousness'],
     ['cleanliness', 'Cleanliness'],
     ['noiseLevel', 'Noise level'],
     ['foodAndDrinkQuality', 'Food and drink quality']
 ]
 
+// Yes/no amenities: true or false once answered, null when never saved.
+export const AMENITY_FIELDS = [
+    ['hasWifi', 'Wi-Fi'],
+    ['hasPowerOutlets', 'Power outlets']
+]
+
 // Fields written by older versions of the app that are replaced on save.
-export const LEGACY_FIELDS = ['foodQuality']
+// wifiQuality and powerOutlets were 1–5 ratings before becoming yes/no.
+export const LEGACY_FIELDS = ['foodQuality', 'wifiQuality', 'powerOutlets', 'studyFriendly']
 
 function isRating(value) {
     return value === null || (Number.isInteger(value) && value >= 1 && value <= 5)
@@ -22,6 +26,7 @@ function isRating(value) {
 export function emptyPreference() {
     return {
         ...Object.fromEntries(RATING_FIELDS.map(([field]) => [field, null])),
+        ...Object.fromEntries(AMENITY_FIELDS.map(([field]) => [field, null])),
         favorite: false,
         recommend: null,
         personalNotes: ''
@@ -40,6 +45,14 @@ export function validatePreference(input) {
             return { valid: false, error: `${label} must be null or a whole number from 1 to 5.` }
         }
         value[field] = rating
+    }
+
+    for (const [field, label] of AMENITY_FIELDS) {
+        const amenity = input[field] ?? null
+        if (amenity !== null && typeof amenity !== 'boolean') {
+            return { valid: false, error: `${label} must be true, false, or null.` }
+        }
+        value[field] = amenity
     }
 
     const favorite = input.favorite ?? false
@@ -65,11 +78,14 @@ export function validatePreference(input) {
 
 // Fills in defaults and maps fields saved by older versions of the app.
 export function normalizeStoredPreference(document) {
-    const { foodQuality, ...rest } = document
+    const { foodQuality, wifiQuality, powerOutlets, studyFriendly, ...rest } = document
     const preference = { ...emptyPreference(), ...rest }
     if (rest.foodAndDrinkQuality === undefined && isRating(foodQuality ?? null)) {
         preference.foodAndDrinkQuality = foodQuality ?? null
     }
+    // A café that was given a Wi-Fi or outlet rating clearly had them.
+    if (rest.hasWifi === undefined && wifiQuality != null) preference.hasWifi = true
+    if (rest.hasPowerOutlets === undefined && powerOutlets != null) preference.hasPowerOutlets = true
     return preference
 }
 
