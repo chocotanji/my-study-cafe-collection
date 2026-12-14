@@ -1838,7 +1838,7 @@ main {
   align-items: center;
   gap: 10px;
   padding: 0 18px;
-  border: 2px solid #e0dcdb;
+  border: 2px solid #cfc0bc;
   border-radius: 40px;
   background: white;
 }
@@ -3429,7 +3429,7 @@ body.photo-viewer-open {
 .letter-button {
   min-height: 38px;
   padding: 0;
-  border: 2px solid #e0dcdb;
+  border: 2px solid #cfc0bc;
   border-radius: 99px;
   background: white;
   color: #493320;
@@ -3444,7 +3444,7 @@ body.photo-viewer-open {
 
 .letter-button:hover:not(:disabled):not([aria-pressed='true']) {
   border-color: #e0dcdb;
-  background: #dcd5cf;
+  background: #e8e2dd;
 }
 
 .letter-button[aria-pressed='true'] {
@@ -3506,9 +3506,8 @@ body.photo-viewer-open {
   flex-direction: column;
   align-items: center;
   padding: 44px 40px 40px;
-  border: 2px solid #e0dcdb;
   border-radius: 30px;
-  background: #e0dcdb;
+  background: #dcd5cf;
   text-align: center;
 }
 
