@@ -1192,28 +1192,7 @@ h1 em {
   opacity: 0.55;
 }
 
-.rating-unrated {
-  grid-column: 1 / -1;
-  display: flex !important;
-  width: max-content;
-  align-items: center;
-  gap: 7px !important;
-  margin: 0;
-  color: #817061 !important;
-  font-family: 'Inria Sans', sans-serif;
-  font-size: 0.76rem !important;
-  font-weight: 400 !important;
-}
-
-.rating-unrated input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  accent-color: #747d42;
-}
-
+.amenity-group,
 .recommend-group {
   display: flex;
   flex-wrap: wrap;
@@ -1223,6 +1202,7 @@ h1 em {
   border: 0;
 }
 
+.amenity-group legend,
 .recommend-group legend {
   width: 100%;
   margin-bottom: 8px;
@@ -2390,10 +2370,12 @@ main {
   gap: 16px 20px;
 }
 
+.amenity-group,
 .recommend-group {
   gap: 8px 16px;
 }
 
+.amenity-group legend,
 .recommend-group legend {
   margin-bottom: 8px;
 }
@@ -3515,7 +3497,7 @@ body.photo-viewer-open {
   }
 }
 
-/* ---- "Make Your List Here" panel ----
+/* ---- "Find your café here!" panel ----
    Heading, search bar and A–Z list sit centred in a white panel with the
    same 2px stroke and rounded corners as the café cards. It shares the
    section's side padding, so it lines up with the card grid. */

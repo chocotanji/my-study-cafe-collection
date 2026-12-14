@@ -72,20 +72,28 @@ function sizeCardForMasonry(card) {
 
 // Kept in sync with backend/validation/preferences.js.
 const RATING_FIELDS = [
-    { field: 'wifiQuality', label: 'Wi-Fi quality' },
-    { field: 'powerOutlets', label: 'Power outlets' },
-    { field: 'studyFriendly', label: 'Study friendly' },
     { field: 'spacious', label: 'Spacious' },
     { field: 'cleanliness', label: 'Cleanliness' },
     { field: 'noiseLevel', label: 'Noise level', lowerIsBetter: true },
     { field: 'foodAndDrinkQuality', label: 'Food & drink' }
 ]
 
+// Yes/no amenities, also kept in sync with backend/validation/preferences.js.
+const AMENITY_FIELDS = [
+    { field: 'hasWifi', label: 'Wi-Fi' },
+    { field: 'hasPowerOutlets', label: 'Power outlets' }
+]
+
+function amenityValues(preference) {
+    return Object.fromEntries(AMENITY_FIELDS.map(({ field }) => [field, preference?.[field] ?? null]))
+}
+
 function emptyPreference(cafeId) {
     return {
         cafeId,
         inCollection: true,
         ...Object.fromEntries(RATING_FIELDS.map(({ field }) => [field, null])),
+        ...amenityValues(null),
         favorite: false,
         recommend: null,
         personalNotes: ''
@@ -382,6 +390,7 @@ async function openCafeCard(cafeId) {
             searchInput.value = ''
             setFilter('all')
             setLetter('')
+            if (mapPinFilter !== 'all') setMapPinFilter('all', { moveMap: false })
             currentSelectedCafeId = ''
             await loadCafes()
         }
@@ -758,6 +767,7 @@ async function showCafeOnMap(cafe) {
     // Switch back to "All Cafés" if the current pin filter would hide this cafe.
     if ((mapPinFilter === 'saved' && !saved) || (mapPinFilter === 'favorite' && preferences.get(cafeId)?.favorite !== true)) {
         setMapPinFilter('all', { moveMap: false })
+        if (currentFilter !== 'all') applyListFilter('all')
     }
     let marker = saved ? savedMarkers.get(cafeId) : resultMarkers.get(cafeId)
     if (!marker) {
@@ -864,6 +874,10 @@ function hasRatings(preference) {
     return RATING_FIELDS.some(({ field }) => preference?.[field] != null)
 }
 
+function hasAmenities(preference) {
+    return AMENITY_FIELDS.some(({ field }) => preference?.[field] != null)
+}
+
 // Average of all rated fields out of 5. Quieter cafes score higher for noise.
 function studyScore(preference) {
     const values = RATING_FIELDS
@@ -918,25 +932,12 @@ function makeRatingSlider({ field, label, lowerIsBetter }, selectedValue, cafeId
     slider.value = String(displayValue)
     slider.setAttribute('aria-valuetext', `${displayValue} out of 5`)
 
-    const unratedLabel = makeElement('label', 'rating-unrated')
-    const unrated = document.createElement('input')
-    unrated.type = 'checkbox'
-    unrated.name = `${field}-unrated`
-    unrated.checked = false
-    unrated.setAttribute('aria-label', `Mark ${label} as not rated`)
-    unratedLabel.append(unrated, document.createTextNode('Not rated'))
-
-    unrated.addEventListener('change', () => {
-        slider.disabled = unrated.checked
-        valueOutput.textContent = unrated.checked ? 'Not rated' : `${slider.value}/5`
-        slider.setAttribute('aria-valuetext', unrated.checked ? 'Not rated' : `${slider.value} out of 5`)
-    })
     slider.addEventListener('input', () => {
         valueOutput.textContent = `${slider.value}/5`
         slider.setAttribute('aria-valuetext', `${slider.value} out of 5`)
     })
 
-    fieldContainer.append(fieldLabel, valueOutput, slider, unratedLabel)
+    fieldContainer.append(fieldLabel, valueOutput, slider)
     return fieldContainer
 }
 
@@ -1289,8 +1290,17 @@ function makePreferenceSummary(preference, cafe) {
             .catch(() => {})
     }
 
-    if (hasRatings(preference)) {
+    if (hasAmenities(preference) || hasRatings(preference)) {
         const list = makeElement('dl', 'rating-summary')
+        for (const { field, label } of AMENITY_FIELDS) {
+            const value = preference[field]
+            if (value == null) continue
+            const row = makeElement('div', 'rating-row')
+            const detail = makeElement('dd', null)
+            detail.append(makeElement('span', 'rating-text', value ? 'Yes' : 'No'))
+            row.append(makeElement('dt', null, label), detail)
+            list.append(row)
+        }
         for (const { field, label, lowerIsBetter } of RATING_FIELDS) {
             const value = preference[field]
             if (value == null) continue
@@ -1314,7 +1324,7 @@ function makePreferenceSummary(preference, cafe) {
         summary.append(notes)
     }
 
-    if (!hasRatings(preference) && !preference.personalNotes) {
+    if (!hasRatings(preference) && !hasAmenities(preference) && !preference.personalNotes) {
         summary.append(makeElement('p', 'empty-profile', 'No ratings or notes yet. Select “Edit” to review this cafe.'))
     }
 
@@ -1332,6 +1342,18 @@ function makePreferenceForm(cafe, preference, status) {
         ratings.append(makeRatingSlider(ratingField, preference[ratingField.field], cafeId))
     }
     const ratingScaleHint = makeElement('p', 'rating-scale-hint', '1 = Worst, 5 = Best')
+
+    const amenityGroup = makeElement('fieldset', 'amenity-group')
+    amenityGroup.append(makeElement('legend', null, 'What does it have?'))
+    for (const { field, label } of AMENITY_FIELDS) {
+        const optionLabel = makeElement('label', 'check-label')
+        const checkbox = document.createElement('input')
+        checkbox.type = 'checkbox'
+        checkbox.name = field
+        checkbox.checked = preference[field] === true
+        optionLabel.append(checkbox, document.createTextNode(` ${label}`))
+        amenityGroup.append(optionLabel)
+    }
 
     const recommendGroup = makeElement('fieldset', 'recommend-group')
     recommendGroup.append(makeElement('legend', null, 'Would you recommend it?'))
@@ -1371,7 +1393,7 @@ function makePreferenceForm(cafe, preference, status) {
     })
     actions.append(cancelButton, saveButton)
 
-    form.append(ratingScaleHint, ratings, recommendGroup, notesLabel, cafePhoto.field, actions)
+    form.append(amenityGroup, ratingScaleHint, ratings, recommendGroup, notesLabel, cafePhoto.field, actions)
 
     form.addEventListener('submit', async event => {
         event.preventDefault()
@@ -1382,12 +1404,12 @@ function makePreferenceForm(cafe, preference, status) {
         const formData = new FormData(form)
         const recommendValue = formData.get('recommend')
         const ratingValues = Object.fromEntries(RATING_FIELDS.map(({ field, lowerIsBetter }) => {
-            if (formData.has(`${field}-unrated`)) return [field, null]
             const displayValue = Number(formData.get(field))
             return [field, lowerIsBetter ? 6 - displayValue : displayValue]
         }))
         const body = {
             ...ratingValues,
+            ...Object.fromEntries(AMENITY_FIELDS.map(({ field }) => [field, formData.has(field)])),
             favorite: Boolean(preferences.get(cafeId)?.favorite),
             recommend: recommendValue === 'yes' ? true : recommendValue === 'no' ? false : null,
             personalNotes: formData.get('personalNotes') ?? ''
@@ -1598,6 +1620,7 @@ function makeFavoriteButton(cafe) {
         const nextFavorite = !previous.favorite
         const body = {
             ...Object.fromEntries(RATING_FIELDS.map(({ field }) => [field, previous[field] ?? null])),
+            ...amenityValues(previous),
             favorite: nextFavorite,
             recommend: previous.recommend ?? null,
             personalNotes: previous.personalNotes ?? ''
@@ -1730,7 +1753,6 @@ function makeCafeCard(cafe) {
                 syncSavedMarkers()
                 describeMap()
                 openEditors.add(cafeId)
-                cardMessages.set(cafeId, 'Added to your list. Rate it below, then save.')
                 replaceCard(cafe, { focus: 'select' })
             } catch (error) {
                 status.textContent = error.message
@@ -2024,16 +2046,24 @@ function setMapPinFilter(filter, { moveMap = true } = {}) {
     else fitMapToPins()
 }
 
+// The map legend ("Explore cafés on the map") and the list filter buttons
+// ("Find your café here!") share one choice: All, saved/in your list, or
+// favourite. Choosing one in either place selects the matching one in both.
+function applyListFilter(filter) {
+    // "All Cafés" also clears any active letter so it really shows everything.
+    const clearsLetter = filter === 'all' && currentLetter
+    if (filter === currentFilter && !clearsLetter) return
+    if (clearsLetter) setLetter('')
+    setFilter(filter)
+    visibleCafeCount = PAGE_SIZE
+    currentSelectedCafeId = ''
+    renderCafes()
+}
+
 for (const button of filterButtons) {
     button.addEventListener('click', () => {
-        // "All Cafés" also clears any active letter so it really shows everything.
-        const clearsLetter = button.dataset.filter === 'all' && currentLetter
-        if (button.dataset.filter === currentFilter && !clearsLetter) return
-        if (clearsLetter) setLetter('')
-        setFilter(button.dataset.filter)
-        visibleCafeCount = PAGE_SIZE
-        currentSelectedCafeId = ''
-        renderCafes()
+        applyListFilter(button.dataset.filter)
+        if (mapPinFilter !== currentFilter) setMapPinFilter(currentFilter)
     })
 }
 
@@ -2048,7 +2078,10 @@ for (const button of letterButtons) {
 }
 
 for (const button of mapFilterButtons) {
-    button.addEventListener('click', () => setMapPinFilter(button.dataset.mapFilter))
+    button.addEventListener('click', () => {
+        setMapPinFilter(button.dataset.mapFilter)
+        applyListFilter(mapPinFilter)
+    })
 }
 
 loadMoreButton.addEventListener('click', () => {

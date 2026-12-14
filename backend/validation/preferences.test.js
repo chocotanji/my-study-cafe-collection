@@ -9,26 +9,24 @@ import {
 
 test('validates and normalizes personal cafe preferences', () => {
     assert.deepEqual(validatePreference({
-        wifiQuality: 4,
-        powerOutlets: 3,
-        studyFriendly: 5,
         spacious: 2,
         cleanliness: 4,
         noiseLevel: 1,
         foodAndDrinkQuality: 5,
+        hasWifi: true,
+        hasPowerOutlets: false,
         favorite: true,
         recommend: true,
         personalNotes: '  Great for morning study  '
     }), {
         valid: true,
         value: {
-            wifiQuality: 4,
-            powerOutlets: 3,
-            studyFriendly: 5,
             spacious: 2,
             cleanliness: 4,
             noiseLevel: 1,
             foodAndDrinkQuality: 5,
+            hasWifi: true,
+            hasPowerOutlets: false,
             favorite: true,
             recommend: true,
             personalNotes: 'Great for morning study'
@@ -41,8 +39,10 @@ test('fills missing fields with empty defaults', () => {
 })
 
 test('rejects invalid ratings, recommendation, favorite, or notes', () => {
-    assert.equal(validatePreference({ wifiQuality: 6 }).valid, false)
-    assert.equal(validatePreference({ powerOutlets: 0 }).valid, false)
+    assert.equal(validatePreference({ spacious: 6 }).valid, false)
+    assert.equal(validatePreference({ cleanliness: 0 }).valid, false)
+    assert.equal(validatePreference({ hasWifi: 'yes' }).valid, false)
+    assert.equal(validatePreference({ hasPowerOutlets: 1 }).valid, false)
     assert.equal(validatePreference({ noiseLevel: 2.5 }).valid, false)
     assert.equal(validatePreference({ foodAndDrinkQuality: 'good' }).valid, false)
     assert.equal(validatePreference({ recommend: 'yes' }).valid, false)
@@ -57,11 +57,19 @@ test('allows a cafe to be explicitly not recommended', () => {
 })
 
 test('maps legacy food ratings to food and drink quality', () => {
-    const preference = normalizeStoredPreference({ cafeId: 'a', foodQuality: 3, wifiQuality: 2 })
+    const preference = normalizeStoredPreference({ cafeId: 'a', foodQuality: 3 })
     assert.equal(preference.foodAndDrinkQuality, 3)
-    assert.equal(preference.wifiQuality, 2)
     assert.equal(preference.recommend, null)
     assert.equal('foodQuality' in preference, false)
+})
+
+test('maps legacy Wi-Fi and outlet ratings to yes and drops study friendliness', () => {
+    const preference = normalizeStoredPreference({ cafeId: 'a', wifiQuality: 2, powerOutlets: null, studyFriendly: 4 })
+    assert.equal(preference.hasWifi, true)
+    assert.equal(preference.hasPowerOutlets, null)
+    assert.equal('wifiQuality' in preference, false)
+    assert.equal('powerOutlets' in preference, false)
+    assert.equal('studyFriendly' in preference, false)
 })
 
 test('validates saved map locations', () => {
