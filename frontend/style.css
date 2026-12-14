@@ -3420,7 +3420,7 @@ body.photo-viewer-open {
 .letter-filter {
   display: grid;
   grid-template-columns: repeat(13, minmax(0, 1fr));
-  gap: 6px;
+  gap: 10px;
   width: min(612px, 55vw);
   margin-top: 26px;
 }
