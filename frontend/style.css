@@ -2172,27 +2172,38 @@ main {
 }
 
 .back-to-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 24px auto 0;
-  padding: 6px 10px;
+  position: fixed;
+  z-index: 900;
+  right: clamp(20px, 3vw, 40px);
+  bottom: clamp(20px, 3vw, 40px);
+  display: block;
+  width: 70px;
+  height: 70px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: transparent;
-  color: #b24e50;
   cursor: pointer;
-  font-family: 'Inria Sans', sans-serif;
-  font-size: 1rem;
-  font-weight: 700;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
+}
+
+.back-to-top img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .back-to-top:hover {
-  color: #bd6768;
+  filter: brightness(1.08);
 }
 
-.back-to-top-arrow {
-  flex: none;
+@media (max-width: 650px) {
+  .back-to-top {
+    right: 18px;
+    bottom: 18px;
+    width: 56px;
+    height: 56px;
+  }
 }
 
 
@@ -3705,4 +3716,44 @@ body.photo-viewer-open {
    override the hidden attribute and keep them visible in view mode. */
 .profile-form [hidden] {
   display: none !important;
+}
+
+/* ---- Sticky header and floating back-to-top button ---- */
+html {
+  /* Keep anchor jumps and scrollIntoView targets clear of the sticky header. */
+  scroll-padding-top: 72px;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+}
+
+/* Hidden at the top of the page; fades in once the visitor scrolls down. */
+.back-to-top:not(.is-visible) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px);
+}
+
+.back-to-top {
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s ease,
+    transform 0.25s ease,
+    filter 0.16s ease,
+    translate 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    transition: none;
+  }
+
+  .back-to-top:not(.is-visible) {
+    transform: none;
+  }
 }

@@ -2093,6 +2093,13 @@ backToTopButton.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
 })
 
+// Show the floating back-to-top button only once the visitor has scrolled down.
+function updateBackToTopVisibility() {
+    backToTopButton.classList.toggle('is-visible', window.scrollY > 400)
+}
+window.addEventListener('scroll', updateBackToTopVisibility, { passive: true })
+updateBackToTopVisibility()
+
 
 // ---- Entrance transitions ----
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -2123,7 +2130,7 @@ function revealOnScroll(element, kind = element.matches('.cafe-card') ? 'card' :
     revealObserver.observe(element)
 }
 
-for (const element of document.querySelectorAll('.section-heading h2, #cafe-map, .search-form, .back-to-top')) {
+for (const element of document.querySelectorAll('.section-heading h2, #cafe-map, .search-form')) {
     revealOnScroll(element)
 }
 for (const button of document.querySelectorAll('.map-legend-button, .letter-button, .filter-button, .load-more')) {
