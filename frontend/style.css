@@ -3415,8 +3415,8 @@ body.photo-viewer-open {
 }
 
 /* ---- A–Z letter filter (sits under the search bar) ----
-   Same button language as the filter pills: 2px stroke, white by default,
-   darker beige on hover, green when selected. */
+   Borderless circles: white by default, lighter on hover, green when
+   selected. */
 .letter-filter {
   display: grid;
   grid-template-columns: repeat(13, minmax(0, 1fr));
@@ -3426,16 +3426,19 @@ body.photo-viewer-open {
 }
 
 .letter-button {
-  min-height: 38px;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
   padding: 0;
-  border-radius: 99px;
+  border: 0;
+  border-radius: 50%;
   background: white;
   color: #493320;
   cursor: pointer;
   font: 700 0.85rem 'Inria Sans', sans-serif;
   transition:
     background-color 0.16s ease,
-    border-color 0.16s ease,
     color 0.16s ease,
     translate 0.16s ease;
 }
@@ -3445,13 +3448,11 @@ body.photo-viewer-open {
 }
 
 .letter-button[aria-pressed='true'] {
-  border-color: #747d42;
   background: #747d42;
   color: white;
 }
 
 .letter-button[aria-pressed='true']:hover:not(:disabled) {
-  border-color: #878f5c;
   background: #878f5c;
 }
 
