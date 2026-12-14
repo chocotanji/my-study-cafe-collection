@@ -1838,7 +1838,6 @@ main {
   align-items: center;
   gap: 10px;
   padding: 0 18px;
-  border: 2px solid #cfc0bc;
   border-radius: 40px;
   background: white;
 }
@@ -2521,7 +2520,7 @@ button,
 /* White buttons */
 .filter-button:not([aria-pressed='true']):hover {
   border-color: #e0dcdb;
-  background: #DCD5CF;
+  background: #f7f5f5;
 }
 
 .search-button:hover {
@@ -3429,7 +3428,6 @@ body.photo-viewer-open {
 .letter-button {
   min-height: 38px;
   padding: 0;
-  border: 2px solid #cfc0bc;
   border-radius: 99px;
   background: white;
   color: #493320;
@@ -3443,8 +3441,7 @@ body.photo-viewer-open {
 }
 
 .letter-button:hover:not(:disabled):not([aria-pressed='true']) {
-  border-color: #e0dcdb;
-  background: #e8e2dd;
+  background: #f7f5f5;
 }
 
 .letter-button[aria-pressed='true'] {
