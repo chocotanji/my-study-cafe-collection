@@ -3423,6 +3423,8 @@ body.photo-viewer-open {
   gap: 10px;
   width: min(612px, 55vw);
   margin-top: 26px;
+  /* Lets the letters scale with the row width (cqi units below). */
+  container-type: inline-size;
 }
 
 .letter-button {
@@ -3436,7 +3438,9 @@ body.photo-viewer-open {
   background: white;
   color: #493320;
   cursor: pointer;
-  font: 700 0.85rem 'Inria Sans', sans-serif;
+  /* Letters fill roughly half of each circle, growing and shrinking with
+     the row so they never crowd the smaller circles on narrow screens. */
+  font: 700 clamp(0.85rem, 3.3cqi, 1.125rem) 'Inria Sans', sans-serif;
   transition:
     background-color 0.16s ease,
     color 0.16s ease,
@@ -3492,6 +3496,10 @@ body.photo-viewer-open {
   .letter-filter {
     grid-template-columns: repeat(9, minmax(0, 1fr));
     width: 100%;
+  }
+
+  .letter-button {
+    font-size: clamp(0.95rem, 4.8cqi, 1.125rem);
   }
 }
 
